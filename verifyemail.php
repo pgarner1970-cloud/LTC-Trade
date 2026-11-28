@@ -28,10 +28,14 @@ if ($token === '' || !preg_match('/^[a-f0-9]{64}$/i', $token)) {
                 SET verification_token_hash = NULL,
                     verification_expires_at = NULL,
                     otp_code = NULL
-                WHERE id = ? AND verification_token_hash = ?
+                WHERE id = ? AND usertype = 'T' AND verification_token_hash = ? AND verification_expires_at >= NOW() 
             ");
             $upd->execute([$id, $tokenHash]);
-            $success = 'Email address verified. You can now sign in.';
+            if ($upd->rowCount() !== 1) {
+                $error = 'This verification link is invalid or has expired.';
+            } else {
+                $success = 'Email address verified. You can sign in once your portal access is active.';
+            }
         }
     } catch (Throwable $e) {
         error_log('LTC verification error: ' . $e->getMessage());

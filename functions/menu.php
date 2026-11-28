@@ -74,7 +74,7 @@ $ltcLinks = $ltcStaff ? [
     ['index.php', 'Orders', ['index.php']],
     ['logout.php', 'Logout', []],
 ];
-if ($ltcCanListUsers) array_splice($ltcLinks, 1, 0, [['staff-users.php','User Administration',['staff-users.php']]]);
+if ($ltcCanListUsers) array_splice($ltcLinks, 1, 0, [['staff-users.php','User Administration',['staff-users.php','staff-user-edit.php']]]);
 ?>
 <nav class="ltc-nav" aria-label="Portal navigation">
   <div class="ltc-nav-inner">

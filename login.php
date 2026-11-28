@@ -28,6 +28,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $_SESSION['usertype'] = $user['usertype'];
                 $_SESSION['portal_user_id'] = (int)$user['id'];
                 $_SESSION['portal_role_code'] = $user['role_code'];
+                $_SESSION['portal_access_revision'] = (string)$user['access_revision'];
                 $_SESSION['portal_auth_proof'] = hash('sha256', $user['hash']);
                 header('Location: ' . portal_home()); exit;
             }

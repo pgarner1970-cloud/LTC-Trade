@@ -23,7 +23,7 @@ function portal_role_label(string $role): string {
     return ['system_admin'=>'System Administrator','ltc_manager'=>'LTC Manager','ltc_staff'=>'LTC Staff','trade_customer'=>'Trade Customer'][$role] ?? 'Unassigned';
 }
 function portal_lookup(string $username): ?array {
-    $stmt = \App\Db\Db::pdo()->prepare('SELECT u.id,u.username,u.usertype,u.hash,u.otp_code,u.verification_token_hash,p.role_code,p.account_status FROM tblusers u LEFT JOIN tblportaluseraccess p ON p.user_id=u.id WHERE u.username=? LIMIT 1');
+    $stmt = \App\Db\Db::pdo()->prepare('SELECT u.id,u.username,u.usertype,u.hash,u.otp_code,u.verification_token_hash,p.role_code,p.account_status,COALESCE((SELECT MAX(a.id) FROM tblportaluseraudit a WHERE a.target_user_id=u.id),0) AS access_revision FROM tblusers u LEFT JOIN tblportaluseraccess p ON p.user_id=u.id WHERE u.username=? LIMIT 1');
     $stmt->execute([$username]);
     return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
@@ -39,7 +39,8 @@ function portal_current(): ?array {
     if (!$user || !portal_account_active($user) || !hash_equals($proof, hash('sha256', (string)$user['hash']))
         || (int)$user['id'] !== (int)($_SESSION['portal_user_id'] ?? 0)
         || $user['usertype'] !== ($_SESSION['usertype'] ?? null)
-        || $user['role_code'] !== ($_SESSION['portal_role_code'] ?? null)) {
+        || $user['role_code'] !== ($_SESSION['portal_role_code'] ?? null)
+        || (string)$user['access_revision'] !== ($_SESSION['portal_access_revision'] ?? null)) {
         $_SESSION = [];
         session_destroy();
         return null;
