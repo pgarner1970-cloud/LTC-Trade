@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $csrf      = (string)($_POST['csrf'] ?? '');
     $website   = trim((string)($_POST['website'] ?? ''));
 
-    if (!hash_equals((string)($_SESSION['register_csrf'] ?? ''), $csrf)) {
+    if (empty($_SESSION['register_csrf']) || !hash_equals((string)$_SESSION['register_csrf'], $csrf)) {
         $error = 'Your registration session has expired. Please refresh the page and try again.';
     } elseif ($website !== '') {
         $error = 'Registration could not be completed.';
@@ -86,6 +86,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     VALUES (?, ?, ?, 'T', ?, ?, NULL, ?, ?)
                 ");
                 $ins->execute([$username, $email, $passwordHash, $company, $telephone, $tokenHash, $expires]);
+
+                // Preserve the current self-registration policy until approval controls are introduced.
+                $access = $pdo->prepare("INSERT INTO tblportaluseraccess (user_id,role_code,account_status) VALUES (?, 'trade_customer', 'active')");
+                $access->execute([$pdo->lastInsertId()]);
 
                 if (!reg_mail($email, $username, $plainToken)) {
                     throw new RuntimeException('Verification email could not be handed to the mail server.');

@@ -12,21 +12,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } else {
         try {
             $pdo = \App\Db\Db::pdo();
-            $stmt = $pdo->prepare("SELECT username, usertype, hash, otp_code, verification_token_hash FROM tblusers WHERE username = ? AND usertype IN ('A','T') LIMIT 1");
-            $stmt->execute([$username]);
-            $user = $stmt->fetch(PDO::FETCH_ASSOC);
-            if (!$user || !in_array($user['usertype'], ['A','T'], true) || empty($user['hash']) || !password_verify($password, $user['hash'])) {
+            $user = portal_lookup($username);
+            if (!$user || empty($user['hash']) || !password_verify($password, $user['hash'])) {
                 $error = 'Invalid username or password.';
-            } elseif ($user['usertype'] === 'T' && (!empty($user['verification_token_hash']) || !empty($user['otp_code']))) {
+            } elseif (!portal_role_matches((string)$user['usertype'], (string)$user['role_code']) || $user['account_status'] !== 'active') {
+                $error = 'Account access is unavailable. Please contact LTC.';
+            } elseif (!portal_account_active($user)) {
                 $error = 'Please verify your email address before signing in.';
             } else {
+                $stmt = $pdo->prepare('UPDATE tblportaluseraccess SET last_login_at=NOW() WHERE user_id=? AND account_status=\'active\'');
+                $stmt->execute([$user['id']]);
                 if (!session_regenerate_id(true)) throw new RuntimeException('Session renewal failed');
                 $_SESSION = [];
                 $_SESSION['username'] = $user['username'];
                 $_SESSION['usertype'] = $user['usertype'];
-                if ($user['usertype'] === 'A') {
-                    $_SESSION['portal_staff_proof'] = hash('sha256', $user['hash']);
-                }
+                $_SESSION['portal_user_id'] = (int)$user['id'];
+                $_SESSION['portal_role_code'] = $user['role_code'];
+                $_SESSION['portal_auth_proof'] = hash('sha256', $user['hash']);
                 header('Location: ' . portal_home()); exit;
             }
         } catch (Throwable $e) {

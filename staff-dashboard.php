@@ -29,7 +29,7 @@ $qty = array_sum(array_map(static function ($row) { return (int)$row['Qty']; }, 
 <body class="staff-body">
 <?php include __DIR__ . '/functions/menu.php'; ?>
 <main class="staff-main">
-  <header class="staff-heading"><div><p class="staff-eyebrow">LTC STAFF PORTAL</p><h1>Dashboard</h1><p>Signed in as <?= staff_h($_SESSION['username']) ?> · Staff account</p></div><a href="staff-dashboard.php" class="btn btn-outline-primary">Refresh dashboard</a></header>
+  <header class="staff-heading"><div><p class="staff-eyebrow">LTC STAFF PORTAL</p><h1>Dashboard</h1><p>Signed in as <?= staff_h($_SESSION['username']) ?> · <?= staff_h(portal_role_label($_SESSION['portal_role_code'] ?? '')) ?></p></div><a href="staff-dashboard.php" class="btn btn-outline-primary">Refresh dashboard</a></header>
   <section class="staff-metrics" aria-label="Dashboard summary">
     <div><span>Supplier feeds</span><strong><?= $feedError ? '—' : count($feeds) ?></strong></div>
     <div><span>Open purchasing lines</span><strong><?= $orderError ? '—' : count($orders) ?></strong></div>

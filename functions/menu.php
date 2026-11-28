@@ -4,7 +4,8 @@ if (session_status() === PHP_SESSION_NONE) {
   session_start();
 }
 
-$ltcStaff = ($_SESSION['usertype'] ?? '') === 'A';
+$ltcStaff = in_array($_SESSION['usertype'] ?? '', ['A','U'], true);
+$ltcCanListUsers = $ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'users_trade');
 $basketQty = 0;
 $basketSub = 0.0;
 $basketTotal = 0.0;
@@ -73,6 +74,7 @@ $ltcLinks = $ltcStaff ? [
     ['index.php', 'Orders', ['index.php']],
     ['logout.php', 'Logout', []],
 ];
+if ($ltcCanListUsers) array_splice($ltcLinks, 1, 0, [['staff-users.php','User Administration',['staff-users.php']]]);
 ?>
 <nav class="ltc-nav" aria-label="Portal navigation">
   <div class="ltc-nav-inner">

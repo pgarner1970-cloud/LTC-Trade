@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . "/functions/portal_auth.php";
-if (portal_role() === 'A') { header('Location: staff-dashboard.php'); exit; }
+if (in_array(portal_role(), ['A','U'], true)) { header('Location: staff-dashboard.php'); exit; }
 trade_require(true);
 ?>
 <html lang="en">

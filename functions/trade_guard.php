@@ -3,8 +3,11 @@
 ini_set('display_errors', '0');
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 header('Cache-Control: no-store, private');
+require_once __DIR__ . '/portal_access.php';
 function trade_require(bool $page = false): void {
-    if (!empty($_SESSION['username']) && ($_SESSION['usertype'] ?? '') === 'T') return;
+    $user = portal_current();
+    if ($user && portal_can($user['role_code'], 'trade')) return;
+    if ($user) { http_response_code(403); exit('Trade access required.'); }
     if ($page) { header('Location: login.php'); exit; }
     http_response_code(401); exit('Not authenticated.');
 }
