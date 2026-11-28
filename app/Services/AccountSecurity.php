@@ -52,31 +52,49 @@ final class AccountSecurity {
         try {
             $fresh=self::lockUser($pdo,(int)$u['id']);
             if(!$fresh || !self::resetEligible($fresh) || $fresh['username']!==$u['username']) {$pdo->rollBack();return null;}
-            $token=bin2hex(random_bytes(32));$digest=hash('sha256',$token);$binding=self::binding($fresh);
-            $q=$pdo->prepare('INSERT INTO tblportalpasswordreset (user_id,token_hash,account_binding,expires_at) VALUES (?,?,?,DATE_ADD(NOW(),INTERVAL 30 MINUTE)) ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),account_binding=VALUES(account_binding),expires_at=VALUES(expires_at)');
-            $q->execute([$fresh['id'],$digest,$binding]);
-            $q=$pdo->prepare('SELECT token_hash,account_binding,(expires_at>NOW()) AS live_token FROM tblportalpasswordreset WHERE user_id=?');$q->execute([$fresh['id']]);$saved=$q->fetch(PDO::FETCH_ASSOC);
-            if(!$saved || !hash_equals($digest,$saved['token_hash']) || !hash_equals($binding,$saved['account_binding']) || !(int)$saved['live_token'])throw new RuntimeException('Reset readback failed');
+            $token=self::storeReset($pdo,$fresh);
             $pdo->commit();return ['username'=>$fresh['username'],'email'=>$fresh['email'],'token'=>$token];
         }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
     }
+    // Staff tokens can only be issued by the assisted recovery service. Keep public
+    // email eligibility unchanged and distinguish staff tokens cryptographically.
+    public static function staffResetEligible(array $user): bool {
+        return in_array($user['usertype']??null,['A','U'],true) && portal_account_active($user);
+    }
+    public static function redeemEligible(array $user): bool {
+        return self::resetEligible($user) || self::staffResetEligible($user);
+    }
+    public static function resetBinding(array $user): string {
+        $binding=self::binding($user);
+        return self::staffResetEligible($user)?hash('sha256','staff-assisted-v1:'.$binding):$binding;
+    }
+    // Caller must own the transaction and hold the user's access and user locks.
+    public static function storeReset(PDO $pdo,array $user): string {
+        if(!$pdo->inTransaction() || !self::redeemEligible($user))throw new LogicException('Invalid reset issuance');
+        $token=bin2hex(random_bytes(32));$digest=hash('sha256',$token);$binding=self::resetBinding($user);
+        $q=$pdo->prepare('INSERT INTO tblportalpasswordreset (user_id,token_hash,account_binding,expires_at) VALUES (?,?,?,DATE_ADD(NOW(),INTERVAL 30 MINUTE)) ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),account_binding=VALUES(account_binding),expires_at=VALUES(expires_at)');
+        $q->execute([$user['id'],$digest,$binding]);
+        $q=$pdo->prepare('SELECT token_hash,account_binding,(expires_at>NOW()) AS live_token FROM tblportalpasswordreset WHERE user_id=?');$q->execute([$user['id']]);$saved=$q->fetch(PDO::FETCH_ASSOC);
+        if(!$saved || !hash_equals($digest,$saved['token_hash']) || !hash_equals($binding,$saved['account_binding']) || !(int)$saved['live_token'])throw new RuntimeException('Reset readback failed');
+        return $token;
+    }
     // Read-only preflight for the reset form. The transactional consumeReset check
     // remains authoritative, including when a token is revoked after rendering.
-    public static function resetAvailable(PDO $pdo,$token): bool {
+    public static function resetAvailable(PDO $pdo,$token,bool $staffOnly=false): bool {
         if(!self::tokenValid($token))return false;
         $q=$pdo->prepare('SELECT r.account_binding,u.id,u.username,u.email,u.hash,u.usertype,u.otp_code,u.verification_token_hash,p.role_code,p.account_status,COALESCE((SELECT MAX(a.id) FROM tblportaluseraudit a WHERE a.target_user_id=u.id),0) AS access_revision FROM tblportalpasswordreset r JOIN tblusers u ON u.id=r.user_id JOIN tblportaluseraccess p ON p.user_id=u.id WHERE r.token_hash=? AND r.expires_at>NOW() LIMIT 1');
         $q->execute([hash('sha256',$token)]);$u=$q->fetch(PDO::FETCH_ASSOC);
-        return is_array($u) && self::resetEligible($u) && hash_equals($u['account_binding'],self::binding($u));
+        return is_array($u) && ($staffOnly?self::staffResetEligible($u):self::resetEligible($u)) && hash_equals($u['account_binding'],self::resetBinding($u));
     }
-    public static function consumeReset(PDO $pdo,string $token,string $password): bool {
+    public static function consumeReset(PDO $pdo,string $token,string $password,bool $staffOnly=false): bool {
         if(!self::tokenValid($token) || !self::passwordValid($password,$password))return false;
         $digest=hash('sha256',$token);$q=$pdo->prepare('SELECT user_id FROM tblportalpasswordreset WHERE token_hash=? AND expires_at>NOW()');$q->execute([$digest]);$id=$q->fetchColumn();if(!$id)return false;
         $pdo->beginTransaction();
         try {
             $fresh=self::lockUser($pdo,(int)$id);
             $q=$pdo->prepare('SELECT account_binding FROM tblportalpasswordreset WHERE user_id=? AND token_hash=? AND expires_at>NOW() FOR UPDATE');$q->execute([$id,$digest]);$binding=$q->fetchColumn();
-            if(!$fresh||!$binding||!self::resetEligible($fresh)||!hash_equals($binding,self::binding($fresh))) {$pdo->rollBack();return false;}
-            self::writePassword($pdo,(int)$id,$password,'password_reset',null);
+            if(!$fresh||!$binding||!($staffOnly?self::staffResetEligible($fresh):self::resetEligible($fresh))||!hash_equals($binding,self::resetBinding($fresh))) {$pdo->rollBack();return false;}
+            self::writePassword($pdo,(int)$id,$password,self::staffResetEligible($fresh)?'staff_password_recovered':'password_reset',null);
             $pdo->commit();return true;
         }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
     }
