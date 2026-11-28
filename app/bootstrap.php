@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-session_start();
+if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 spl_autoload_register(function ($class) {
   $prefix = 'App\\';
   if (strncmp($prefix, $class, strlen($prefix)) !== 0) return;

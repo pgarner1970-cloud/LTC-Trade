@@ -18,14 +18,17 @@ function orderemail($orderId, $toEmail = null) {
   $hdr = $stmt->fetch();
   if (!$hdr) return false;
 
-  $stmt2 = $pdo->prepare("SELECT Supplier, EAN, TyreDesc, Quantity, UnitSellPrice,
+  $stmt2 = $pdo->prepare("SELECT EAN, TyreDesc, Quantity, UnitSellPrice,
                                  (COALESCE(Quantity,0) * COALESCE(UnitSellPrice,0)) AS line_total
                           FROM tblOrderLines
                           WHERE order_id = :id
-                          ORDER BY Supplier, EAN");
+                          ORDER BY EAN");
   $stmt2->execute([':id' => (int)$orderId]);
   $lines = $stmt2->fetchAll();
 
+  $subject = "Order " . (int)$hdr['order_id'] . " - " . preg_replace('/[\r\n]+/', ' ', (string)$hdr['order_ref']);
+  $orderUser = (string)$hdr['order_user'];
+  foreach ($hdr as $key=>$value) $hdr[$key]=htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');
   $html = "<h3>New Order</h3>";
   $html .= "<table cellspacing='2' cellpadding='6' border='0' style='border-collapse:collapse; width:100%'>";
   $html .= "<thead><tr style='background:#ddd;font-weight:bold;'>
@@ -44,20 +47,20 @@ function orderemail($orderId, $toEmail = null) {
               <td>{$hdr['order_processed']}</td>
             </tr>";
   if (!empty($hdr['order_notes'])) {
-    $notes = nl2br(htmlspecialchars($hdr['order_notes']));
+    $notes = nl2br($hdr['order_notes']);
     $html .= "<tr><td colspan='8'><b>Notes:</b><br>{$notes}</td></tr>";
   }
   $html .= "</tbody></table>";
 
   $html .= "<br><table cellspacing='2' cellpadding='6' border='0' style='border-collapse:collapse; width:100%'>";
   $html .= "<thead><tr style='background:#f2f2f2;font-weight:bold;'>
-              <td>Supplier</td><td>EAN</td><td>Description</td><td>Unit Price</td><td>Qty</td><td>Line Value</td>
+              <td>EAN</td><td>Description</td><td>Unit Price</td><td>Qty</td><td>Line Value</td>
             </tr></thead><tbody>";
 
   foreach ($lines as $ln) {
-    $desc = htmlspecialchars((string)$ln['TyreDesc']);
+    foreach ($ln as $key=>$value) $ln[$key]=htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');
+    $desc = $ln['TyreDesc'];
     $html .= "<tr style='border-top:1px solid #eee;'>
-                <td>{$ln['Supplier']}</td>
                 <td>{$ln['EAN']}</td>
                 <td>{$desc}</td>
                 <td>{$ln['UnitSellPrice']}</td>
@@ -67,15 +70,14 @@ function orderemail($orderId, $toEmail = null) {
   }
   $html .= "</tbody></table>";
 
-  $subject = "Order {$hdr['order_id']} - {$hdr['order_ref']}";
-  $to = $toEmail ?: (string)($hdr['order_user'] ?? '');
+  $to = $toEmail ?: ''; 
   if (!$to) {
     // fallback: try to email the trade user from tblusers.email
-    $u = $pdo->prepare("SELECT email FROM tblusers WHERE username = :u LIMIT 1");
-    $u->execute([':u' => (string)$hdr['order_user']]);
+    $u = $pdo->prepare("SELECT email FROM tblusers WHERE username = :u AND usertype = 'T' LIMIT 1");
+    $u->execute([':u' => $orderUser]);
     $to = (string)($u->fetchColumn() ?: '');
   }
-  if (!$to) return false;
+  if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
 
   // Wrap with standard header (logo) if available
   if (function_exists('email_wrap_html')) {

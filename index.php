@@ -1,17 +1,11 @@
 <?php
-
-session_start();
-if (isset($_SESSION['username'])) {
-
-} else {
-	header('Location: login.php') ;
-}
-	
-
+require_once __DIR__ . "/functions/trade_guard.php";
+trade_require(true);
 ?>
 <html lang="en">
 
 <head>
+    <?php trade_csrf_meta(); ?>
 
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
@@ -55,7 +49,7 @@ if (isset($_SESSION['username'])) {
     <script src="vendor/jquery/jquery.min.js"></script>
     <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js" integrity="sha384-Tc5IQib027qvyjSMfHjOMaLkfuWVxZxUPnCJA7l2mCWNIpG9mGCD8wGNIcPD7Txa" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="js/main_trade.js"></script>
+    <script src="js/main_trade.js?v=20261128-security1"></script>
 
 </body>
 

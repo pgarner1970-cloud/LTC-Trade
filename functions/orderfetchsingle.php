@@ -1,34 +1,10 @@
 <?php
-require __DIR__ . '/../app/bootstrap.php';
-
-use App\Db\Db;
-
-header('Content-type: application/json; charset=utf-8');
-
-$id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
-if ($id <= 0) {
-  echo json_encode([]);
-  exit;
-}
-
-$pdo = Db::pdo();
-$stmt = $pdo->prepare("
-  SELECT Supplier, EAN, TyreDesc, UnitSellPrice, Quantity,
-         (COALESCE(Quantity,0) * COALESCE(UnitSellPrice,0)) AS line_total
-  FROM tblOrderLines
-  WHERE order_id = :id
-  ORDER BY Supplier, EAN
-");
-$stmt->execute([':id' => $id]);
-$data=[];
-foreach ($stmt->fetchAll() as $row) {
-  $data[] = [
-    $row['Supplier'],
-    $row['EAN'],
-    $row['TyreDesc'],
-    $row['UnitSellPrice'],
-    $row['Quantity'],
-    $row['line_total'],
-  ];
-}
-echo json_encode($data);
+require_once __DIR__ . '/trade_guard.php';
+trade_require();
+require_once __DIR__ . '/db.php';
+$id=filter_var($_POST['id']??null,FILTER_VALIDATE_INT);
+if (!$id || $id<1) trade_json([],404);
+$stmt=$pdo->prepare('SELECT 1 FROM tblOrderHdr WHERE order_id=? AND order_user=?');
+$stmt->execute([$id,$_SESSION['username']]); if (!$stmt->fetchColumn()) trade_json([],404);
+$stmt=$pdo->prepare('SELECT l.EAN,l.TyreDesc,l.UnitSellPrice,l.Quantity,(COALESCE(l.Quantity,0)*COALESCE(l.UnitSellPrice,0)) AS line_total FROM tblOrderLines l JOIN tblOrderHdr h ON h.order_id=l.order_id WHERE h.order_id=? AND h.order_user=? ORDER BY l.EAN');
+$stmt->execute([$id,$_SESSION['username']]); trade_json($stmt->fetchAll(PDO::FETCH_ASSOC));

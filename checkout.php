@@ -1,14 +1,11 @@
 <?php
-session_start();
-if (isset($_SESSION['username'])) {
-
-} else {
-	header('Location: login.php') ;
-}
+require_once __DIR__ . "/functions/trade_guard.php";
+trade_require(true);
 ?>
 <html lang="en">
 
 <head>
+    <?php trade_csrf_meta(); ?>
 
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
@@ -25,7 +22,7 @@ if (isset($_SESSION['username'])) {
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/toastr.min.js"></script>
-    <script src="js/checkout.js?v=20260930-responsive1"></script>
+    <script src="js/checkout.js?v=20261128-security1"></script>
 <style>
 .checkout-summary,.checkout-details{border:1px solid #dee5ed;border-radius:.7rem;padding:1rem;background:#fff;height:100%}
 .checkout-item{padding:.75rem 0;border-bottom:1px solid #e6eaf0}

@@ -4,7 +4,7 @@ $(document).ready(function () {
   }
 
   function escapeAttr(value) {
-    return escapeHtml(value).replace(/`/g, "&#96;");
+    return escapeHtml(value).replace(/`/g, "&#96;").replace(/'/g, "&#39;").replace(/"/g, "&quot;");
   }
 
   $("#wrapper").toggleClass("toggled");
@@ -63,7 +63,7 @@ $(document).ready(function () {
     if (value === undefined || value === null || value === "") return;
 
     // Try exact first
-    if ($select.find("option[value='" + String(value).replace(/'/g, "\\'") + "']").length > 0) {
+    if ($select.find("option").filter(function () { return $(this).val() === String(value); }).length > 0) {
       $select.val(value);
       return;
     }
@@ -212,7 +212,7 @@ $(document).ready(function () {
       $("#width").empty();
       for (var i = 0; i < len; i++) {
         var widthDesc = response[i]["widthDesc"];
-        $("#width").append("<option value='" + widthDesc + "'>" + widthDesc + "</option>");
+        $("#width").append($("<option>").val(widthDesc).text(widthDesc));
       }
       restoreFilters();
       applyTyreSizeToSelectsFromInput();
@@ -227,7 +227,7 @@ $(document).ready(function () {
       $("#profile").empty();
       for (var i = 0; i < len; i++) {
         var profileDesc = response[i]["profileDesc"];
-        $("#profile").append("<option value='" + profileDesc + "'>" + profileDesc + "</option>");
+        $("#profile").append($("<option>").val(profileDesc).text(profileDesc));
       }
       restoreFilters();
       applyTyreSizeToSelectsFromInput();
@@ -242,7 +242,7 @@ $(document).ready(function () {
       $("#rim").empty();
       for (var i = 0; i < len; i++) {
         var rimDesc = response[i]["rimDesc"];
-        $("#rim").append("<option value='" + rimDesc + "'>" + rimDesc + "</option>");
+        $("#rim").append($("<option>").val(rimDesc).text(rimDesc));
       }
       restoreFilters();
       applyTyreSizeToSelectsFromInput();
@@ -258,7 +258,7 @@ $(document).ready(function () {
       $("#speed").append("<option value='*'>ALL</option>");
       for (var i = 0; i < len; i++) {
         var speedDesc = response[i]["speedDesc"];
-        $("#speed").append("<option value='" + speedDesc + "'>" + speedDesc + "</option>");
+        $("#speed").append($("<option>").val(speedDesc).text(speedDesc));
       }
       restoreFilters();
     }
@@ -288,7 +288,7 @@ $(document).ready(function () {
 
         manufacturerBandingMap[String(m || "").toUpperCase()] = b;
 
-        $("#manufacturer").append("<option value='" + m + "'>" + m + "</option>");
+        $("#manufacturer").append($("<option>").val(m).text(m));
       }
 
       restoreFilters();
@@ -313,7 +313,9 @@ $(document).ready(function () {
   // -----------------------------
   // Search submit
   // -----------------------------
+  var searchSequence = 0;
   $("#search").submit(function (event) {
+    var sequence = ++searchSequence;
     event.preventDefault();
 
     // Save filters right before searching
@@ -322,29 +324,29 @@ $(document).ready(function () {
     $("#resultsDiv").empty();
 
     var formData = {
-      t: "enquiry",
       w: $("#width option:selected").val(),
       p: $("#profile option:selected").val(),
       r: $("#rim option:selected").val(),
       s: $("#speed option:selected").val(),
       f: $("#fuel option:selected").val(),
-      wg: $("#wetgrip option:selected").val()
+      wg: $("#wetgrip option:selected").val(),
+      availability: $("#availability-filter").val()
     };
 
-    console.log(formData);
 
     $.ajax({
-      url: "https://tyres4sale.com/_api/apiSearch.php",
-      type: "get",
+      url: "functions/stock_multi_search.php",
+      type: "post",
       data: formData,
       dataType: "json"
     })
       .done(function (data) {
-        var selectedBrand = $("#manufacturer").val();
+        if (sequence !== searchSequence) return;
+        var selectedBrand = $("#manufacturer").val() || "*";
         var products = [];
         var seen = {};
 
-        // Preserve the existing public search/filter behaviour, but keep one product row per EAN.
+        // Apply display filters to the single customer-safe offer per EAN.
         for (var i = 0; i < data.length; i++) {
           if (selectedBrand !== "*") {
             if (String(selectedBrand).indexOf("band:") === 0) {
@@ -375,8 +377,8 @@ $(document).ready(function () {
           if (season === "allseason" && !knownAllSeason) return false;
           // Summer is only confirmed where supplier descriptions explicitly identify it.
           if (season === "summer" && !/SUMMER/.test(text)) return false;
-          var positiveRunflat = /RUN[ -]?FLAT|\\bRFT\\b|\\bROF\\b/.test(text);
-          if (runflat === "yes" && !positiveRunflat) return false;
+          var positiveRunflat = /RUN[ -]?FLAT|\bRFT\b|\bROF\b/.test(text);
+          if (runflat === "yes" && (!positiveRunflat || /NON[ -]?RUNFLAT|NOT RUNFLAT/.test(text))) return false;
           // Avoid asserting unknown products are non-runflat.
           if (runflat === "no" && !/NON[ -]?RUNFLAT|NOT RUNFLAT/.test(text)) return false;
           return true;
@@ -389,12 +391,8 @@ $(document).ready(function () {
           return;
         }
 
-        $.ajax({
-          url: "functions/stock_multi_search.php",
-          type: "post",
-          dataType: "json",
-          data: { eans: products.map(function (p) { return p.EAN; }) }
-        }).done(function (offers) {
+        {
+          var offers = products;
           var byEan = {};
           offers.forEach(function (offer) {
             var key = String(offer.EAN);
@@ -439,12 +437,6 @@ $(document).ready(function () {
               return parseFloat(a.UnitTrade) - parseFloat(b.UnitTrade);
             });
 
-            // Feature switch: false shows only the cheapest supplier offer per EAN.
-            // true keeps the multi-offer display, cheapest first.
-            if (window.LTC_TRADE_SHOW_MULTIPLE_OFFERS !== true) {
-              list = list.slice(0, 1);
-            }
-
             var earliest = list.reduce(function (min, o) {
               return (!min || o.DeliveryDate < min) ? o.DeliveryDate : min;
             }, null);
@@ -470,7 +462,7 @@ $(document).ready(function () {
                 html += " <span class='badge text-bg-success'>Earliest</span>";
               }
               html += "</td>";
-              html += "<td><span class='offer-actions'><span class='qty-stepper'><button type='button' class='qty-minus' aria-label='Decrease quantity'>−</button><input class='offer-qty' type='number' min='1' max='99' value='2' aria-label='Quantity'><button type='button' class='qty-plus' aria-label='Increase quantity'>+</button></span><button type='button' data-offer='" + escapeAttr(product.EAN + "~" + offer.Supplier) + "' class='btn btn-info btn-sm buy'>Add</button></span></td>";
+              html += "<td><span class='offer-actions'><span class='qty-stepper'><button type='button' class='qty-minus' aria-label='Decrease quantity'>−</button><input class='offer-qty' type='number' min='1' max='99' value='2' aria-label='Quantity'><button type='button' class='qty-plus' aria-label='Increase quantity'>+</button></span><button type='button' data-offer='" + escapeAttr(offer.OfferId) + "' class='btn btn-info btn-sm buy'>Add</button></span></td>";
               html += "</tr>";
             });
             mobileHtml += "<article class='stock-mobile-card'>";
@@ -482,7 +474,7 @@ $(document).ready(function () {
               mobileHtml += "<div class='stock-card-offer'><div><div class='stock-card-price'>£" + escapeHtml(offer.UnitTrade) + " <small class='text-muted fw-normal'>exc VAT</small></div>";
               mobileHtml += "<div class='stock-card-delivery" + (/^(today|tomorrow)$/i.test(String(offer.DeliveryLabel || "").trim()) ? "" : " delivery-later") + "'>Delivery: " + escapeHtml(offer.DeliveryLabel);
               if (isEarliest) mobileHtml += " <span class='badge text-bg-success'>Earliest</span>";
-              mobileHtml += "</div></div><span class='offer-actions'><span class='qty-stepper'><button type='button' class='qty-minus' aria-label='Decrease quantity'>−</button><input class='offer-qty' type='number' min='1' max='99' value='2' aria-label='Quantity'><button type='button' class='qty-plus' aria-label='Increase quantity'>+</button></span><button type='button' data-offer='" + escapeAttr(product.EAN + "~" + offer.Supplier) + "' class='btn btn-info btn-sm buy'>Add</button></span></div>";
+              mobileHtml += "</div></div><span class='offer-actions'><span class='qty-stepper'><button type='button' class='qty-minus' aria-label='Decrease quantity'>−</button><input class='offer-qty' type='number' min='1' max='99' value='2' aria-label='Quantity'><button type='button' class='qty-plus' aria-label='Increase quantity'>+</button></span><button type='button' data-offer='" + escapeAttr(offer.OfferId) + "' class='btn btn-info btn-sm buy'>Add</button></span></div>";
             });
             mobileHtml += "</article>";
             rendered++;
@@ -495,18 +487,12 @@ $(document).ready(function () {
             html = "<div class='alert alert-warning mt-3'><strong>No Trade stock is currently available for these tyres.</strong></div>";
           }
           $("#resultsDiv").html(rendered ? html + mobileHtml : html);
-        }).fail(function (xhr) {
-          var message = (xhr.responseJSON && xhr.responseJSON.error) ? xhr.responseJSON.error : "Unable to load supplier offers.";
-          $("#resultsDiv").html("<div class='alert alert-danger mt-3'>" + escapeHtml(message) + "</div>");
-        });
+        }
       })
-      .fail(function () {
-        $("#resultsDiv").html(
-          "<div class='alert alert-danger mt-3'>" +
-            "<strong>Search failed.</strong><br>" +
-            "Please try again." +
-            "</div>"
-        );
+      .fail(function (xhr) {
+        if (sequence !== searchSequence) return;
+        var msg = xhr.responseJSON && xhr.responseJSON.error || "Search failed. Please try again.";
+        $("#resultsDiv").html("<div class='alert alert-danger mt-3'>" + escapeHtml(msg) + "</div>");
       });
   });
 
@@ -541,11 +527,12 @@ $(document).ready(function () {
       url: "functions/addbasket.php",
       method: "POST",
       data: { id: id, quantity: qty },
+      headers: { "X-Trade-CSRF": $("meta[name=trade-csrf]").attr("content") },
       success: function (data) {
         if (String(data).indexOf("Error:") === 0) toastr.error(data);
         else toastr.success(data);
       },
-      error: function () { toastr.error("Unable to update basket."); },
+      error: function (xhr) { toastr.error(xhr.responseText || "Unable to update basket."); },
       complete: function () { $button.prop("disabled", false); }
     });
   });

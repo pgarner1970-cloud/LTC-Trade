@@ -1,49 +1,25 @@
 <?php
-session_start();
-require_once 'db.php';
-
-$user = session_id();
-
-if (isset($_POST["id"])) {
-  $a = explode("~", (string)$_POST["id"]);
-  $ean = $a[0] ?? '';
-  $supplier = $a[1] ?? '';
-  $qty = filter_var($_POST['quantity'] ?? 1, FILTER_VALIDATE_INT);
-  if ($qty === false || $qty < 1 || $qty > 99 || !$ean || !$supplier) {
-    echo "Error: invalid tyre selection or quantity.";
-    exit;
-  }
-
-  try {
-    $stmt = $pdo->prepare('SELECT TyreDesc, Stock, UnitBuyPrice, (UnitBuyPrice + tblrim.rimMarkupTrade) AS UnitTrade FROM (tbltyredata A Inner Join tblrim ON Diameter = tblrim.rimDesc) WHERE EAN=? AND Supplier=?');
-    $stmt->execute([$ean, $supplier]);
-    $row = $stmt->fetch(PDO::FETCH_ASSOC);
-
-    if (!$row) {
-      echo "Error: tyre not found.";
-      exit;
-    }
-
-    if ((int)($row["Stock"] ?? 0) < $qty) {
-      echo "Error: requested quantity exceeds available stock.";
-      exit;
-    }
-    $existing = $pdo->prepare('SELECT Quantity FROM tblbasket WHERE basket_id=? AND Supplier=? AND EAN=?');
-    $existing->execute([$user, $supplier, $ean]);
-    $existingQty = (int)($existing->fetchColumn() ?: 0);
-    if ($existingQty + $qty > (int)$row["Stock"]) {
-      echo "Error: basket quantity exceeds available stock.";
-      exit;
-    }
-    $desc = $row["TyreDesc"] ?? '';
-    $buyprice = $row["UnitBuyPrice"] ?? 0;
-    $tradeprice = $row["UnitTrade"] ?? ($row["UnitBuyPrice"] ?? 0);
-
-    $ins = $pdo->prepare('INSERT INTO tblbasket (basket_id, Supplier, EAN, TyreDesc, UnitBuyPrice, UnitSellPrice, Quantity) VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE Quantity=Quantity+VALUES(Quantity)');
-    $ins->execute([$user, $supplier, $ean, $desc, $buyprice, $tradeprice, $qty]);
-
-    echo "Tyre added to basket.";
-  } catch (Throwable $e) {
-    echo "Error: could not add tyre.";
-  }
-}
+require_once __DIR__ . '/trade_guard.php';
+trade_mutation();
+require_once __DIR__ . '/trade_tokens.php';
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/deliveryfunctions.php';
+$offer=trade_resolve_token('offer',$_POST['id']??null);
+$qty=filter_var($_POST['quantity']??null,FILTER_VALIDATE_INT);
+if (!$offer) trade_error('Selection expired or invalid. Search again.',409);
+if ($qty===false || $qty<1 || $qty>99) trade_error('Invalid quantity.');
+$ean=$offer['ean']; $source=$offer['source']; $basket=session_id();
+try {
+    $stmt=$pdo->prepare('SELECT t.TyreDesc,t.Stock,t.UnitBuyPrice,ROUND(t.UnitBuyPrice+r.rimMarkupTrade,2) AS UnitTrade FROM tbltyredata t JOIN tblrim r ON t.Diameter=r.rimDesc JOIN tbltyredataupdates u ON u.Supplier=t.Supplier WHERE t.EAN=? AND t.Supplier=? AND t.UnitBuyPrice>0 AND u.Active=1 AND u.TradeEnabled=1 LIMIT 1');
+    $stmt->execute([$ean,$source]); $row=$stmt->fetch(PDO::FETCH_ASSOC);
+    $delivery=trade_delivery_estimate($pdo,$source);
+    if (!$row || !$delivery || $delivery['date']!==$offer['date'] || number_format((float)$row['UnitTrade'],2,'.','')!==$offer['price']) trade_error('Price or availability changed. Search again.',409);
+    $stmt=$pdo->prepare('SELECT Quantity,UnitSellPrice FROM tblbasket WHERE basket_id=? AND Supplier=? AND EAN=?');
+    $stmt->execute([$basket,$source,$ean]); $existing=$stmt->fetch(PDO::FETCH_ASSOC);
+    $newQty=(int)($existing['Quantity']??0)+$qty;
+    if ($newQty>99 || $newQty>(int)$row['Stock']) trade_error('Requested quantity exceeds available stock or the basket limit.',409);
+    if ($existing && number_format((float)$existing['UnitSellPrice'],2,'.','')!==$offer['price']) trade_error('Existing basket price has changed. Remove that line and search again.',409);
+    $ins=$pdo->prepare('INSERT INTO tblbasket (basket_id,Supplier,EAN,TyreDesc,UnitBuyPrice,UnitSellPrice,Quantity) VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE Quantity=Quantity+VALUES(Quantity)');
+    $ins->execute([$basket,$source,$ean,$row['TyreDesc'],$row['UnitBuyPrice'],$row['UnitTrade'],$qty]);
+    echo 'Tyre added to basket.';
+} catch (Throwable $e) { trade_error('Could not add tyre.',500); }

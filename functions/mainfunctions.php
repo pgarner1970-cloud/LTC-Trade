@@ -31,6 +31,8 @@ function displayOrderThanks() {
 
     $orderId = (int)$_SESSION["lastid"];
     unset($_SESSION['lastid']);
+    $mailStatus = !empty($_SESSION['order_email_sent']) ? 'A confirmation email has been sent.' : 'Your order is saved, but the confirmation email could not be confirmed.';
+    unset($_SESSION['order_email_sent']);
 
     // A nicer confirmation banner with a close button.
     // Works best if Bootstrap 5 is loaded (btn-close + alert-dismissible).
@@ -45,7 +47,7 @@ function displayOrderThanks() {
             <strong>Order number:</strong> {$orderId}
           </div>
           <div style='margin-top:4px; font-size:13px; opacity:0.85;'>
-            A confirmation email has been sent. You can review the order below.
+            {$mailStatus} You can review the order below.
           </div>
         </div>
       </div>

@@ -1,6 +1,3 @@
 <?php
-require_once 'db.php';
-header('Content-type: application/json');
-
-$stmt = $pdo->query("SELECT Supplier, LastUpdate FROM tbltyredataupdates ORDER BY LastUpdate ASC");
-echo json_encode($stmt->fetchAll(PDO::FETCH_ASSOC));
+// Legacy endpoint retired from the customer Trade application.
+header('Cache-Control: no-store'); http_response_code(410); exit;

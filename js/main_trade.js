@@ -30,11 +30,11 @@ $(document).ready(function () {
     html += "</tr></thead><tbody>";
 
     for (var i = 0; i < lines.length; i++) {
-      // orderfetchsingle.php returns: [Supplier, EAN, TyreDesc, UnitSellPrice, Quantity, line_total]
-      var ean = lines[i][1];
-      var desc = lines[i][2];
-      var qty = lines[i][4];
-      var lineTotal = lines[i][5];
+      // Customer-safe order line fields.
+      var ean = lines[i].EAN;
+      var desc = lines[i].TyreDesc;
+      var qty = lines[i].Quantity;
+      var lineTotal = lines[i].line_total;
 
       html += "<tr>";
       html += "<td>" + escapeHtml(ean) + "</td>";

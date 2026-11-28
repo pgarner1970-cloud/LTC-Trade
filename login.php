@@ -21,6 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'Please verify your email address before signing in.';
             } else {
                 session_regenerate_id(true);
+                unset($_SESSION['trade_tokens'], $_SESSION['trade_csrf'], $_SESSION['lastid'], $_SESSION['order_email_sent']);
                 $_SESSION['username'] = $username;
                 $_SESSION['usertype'] = $user['usertype'];
                 header('Location: index.php');

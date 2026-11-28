@@ -1,29 +1,24 @@
 <?php
-require __DIR__ . '/../app/bootstrap.php';
-
-use App\Db\Db;
-
+require_once __DIR__ . '/trade_guard.php';
+trade_mutation();
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/deliveryfunctions.php';
 header('Content-Type: text/plain; charset=utf-8');
-
-if (!isset($_SESSION['username'])) {
-  http_response_code(401);
-  echo "Not logged in.";
-  exit;
-}
-
-$username = (string)($_POST['username'] ?? $_SESSION['username']);
-$email = trim((string)($_POST['email'] ?? ''));
+$username = (string)$_SESSION['username'];
+$stmt=$pdo->prepare("SELECT email FROM tblusers WHERE username=? AND usertype='T' LIMIT 1");
+$stmt->execute([$username]);
+$email=(string)$stmt->fetchColumn();
+if (!filter_var($email,FILTER_VALIDATE_EMAIL)) trade_error('Registered email unavailable.',409);
 $orderName = trim((string)($_POST['order_name'] ?? ''));
 $orderRef = trim((string)($_POST['order_ref'] ?? ''));
 $notes = trim((string)($_POST['notes'] ?? ''));
 
-if ($orderName === '' || $orderRef === '') {
+if ($orderName === '' || $orderRef === '' || strlen($orderName)>150 || strlen($orderRef)>150 || empty($_POST['agree'])) {
   http_response_code(400);
   echo "Missing order details.";
   exit;
 }
 
-$pdo = Db::pdo();
 
 try {
   $pdo->beginTransaction();
@@ -32,7 +27,7 @@ try {
 
   // Pull basket lines
   $stmt = $pdo->prepare("SELECT Supplier, EAN, TyreDesc, UnitBuyPrice, UnitSellPrice, Quantity
-                         FROM tblbasket WHERE basket_id = :bid");
+                         FROM tblbasket WHERE basket_id = :bid FOR UPDATE");
   $stmt->execute([':bid' => $basketId]);
   $lines = $stmt->fetchAll();
 
@@ -42,6 +37,17 @@ try {
     echo "Basket is empty.";
     exit;
   }
+
+  // Verify selected stock and the displayed price; never silently increase a price.
+  $check=$pdo->prepare('SELECT t.Stock,t.UnitBuyPrice,ROUND(t.UnitBuyPrice+r.rimMarkupTrade,2) AS UnitTrade FROM tbltyredata t JOIN tblrim r ON t.Diameter=r.rimDesc JOIN tbltyredataupdates u ON u.Supplier=t.Supplier WHERE t.EAN=? AND t.Supplier=? AND u.Active=1 AND u.TradeEnabled=1 AND t.UnitBuyPrice>0 LIMIT 1');
+  foreach ($lines as &$ln) {
+    $check->execute([$ln['EAN'],$ln['Supplier']]); $current=$check->fetch(PDO::FETCH_ASSOC);
+    if (!$current || (int)$ln['Quantity']<1 || (int)$ln['Quantity']>(int)$current['Stock'] || !trade_delivery_estimate($pdo,(string)$ln['Supplier']) || number_format((float)$current['UnitTrade'],2,'.','')!==number_format((float)$ln['UnitSellPrice'],2,'.','')) {
+      $pdo->rollBack(); trade_error('Basket price or availability changed. Return to your basket and search again.',409);
+    }
+    $ln['UnitBuyPrice']=$current['UnitBuyPrice'];
+  }
+  unset($ln);
 
   // Compute totals (and enforce no zero value orders)
   $totalQty = 0;
@@ -103,16 +109,17 @@ try {
   // (displayOrderThanks() reads and clears $_SESSION['lastid']).
   $_SESSION['lastid'] = $orderId;
 
-  // Send email immediately (as per your answer)
-  require_once __DIR__ . '/orderemail.php';
-  if (function_exists('orderemail')) {
-    // orderemail() sends internally; we call it to preserve behaviour
-    @orderemail($orderId, $email);
-  }
+  unset($_SESSION['trade_tokens']['basket']);
+  // A mail failure must not make a committed order appear to have failed.
+  $_SESSION['order_email_sent']=false;
+  try {
+    require_once __DIR__ . '/orderemail.php';
+    $_SESSION['order_email_sent']=orderemail($orderId,$email);
+  } catch (Throwable $mailError) { error_log('LTC Trade order email failed'); }
 
   echo "Order placed.";
 } catch (Throwable $e) {
   if ($pdo->inTransaction()) $pdo->rollBack();
   http_response_code(500);
-  echo "Error: " . $e->getMessage();
+  echo "Error: could not place order.";
 }
