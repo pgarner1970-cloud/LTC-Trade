@@ -60,6 +60,14 @@ final class AccountSecurity {
             $pdo->commit();return ['username'=>$fresh['username'],'email'=>$fresh['email'],'token'=>$token];
         }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
     }
+    // Read-only preflight for the reset form. The transactional consumeReset check
+    // remains authoritative, including when a token is revoked after rendering.
+    public static function resetAvailable(PDO $pdo,$token): bool {
+        if(!self::tokenValid($token))return false;
+        $q=$pdo->prepare('SELECT r.account_binding,u.id,u.username,u.email,u.hash,u.usertype,u.otp_code,u.verification_token_hash,p.role_code,p.account_status,COALESCE((SELECT MAX(a.id) FROM tblportaluseraudit a WHERE a.target_user_id=u.id),0) AS access_revision FROM tblportalpasswordreset r JOIN tblusers u ON u.id=r.user_id JOIN tblportaluseraccess p ON p.user_id=u.id WHERE r.token_hash=? AND r.expires_at>NOW() LIMIT 1');
+        $q->execute([hash('sha256',$token)]);$u=$q->fetch(PDO::FETCH_ASSOC);
+        return is_array($u) && self::resetEligible($u) && hash_equals($u['account_binding'],self::binding($u));
+    }
     public static function consumeReset(PDO $pdo,string $token,string $password): bool {
         if(!self::tokenValid($token) || !self::passwordValid($password,$password))return false;
         $digest=hash('sha256',$token);$q=$pdo->prepare('SELECT user_id FROM tblportalpasswordreset WHERE token_hash=? AND expires_at>NOW()');$q->execute([$digest]);$id=$q->fetchColumn();if(!$id)return false;
