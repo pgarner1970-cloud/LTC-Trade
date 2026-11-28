@@ -67,6 +67,8 @@ function ua_save(PDO $pdo,array $actor,?int $id,array $data): array {
         if ($id!==null && (!$target || !ua_scope($actor,$target))) throw new PortalUserInput('Account not found or access denied.');
         if ($target && ua_field($data,'revision')!==(string)$target['access_revision']) throw new PortalUserInput('This account has changed. Refresh before editing.');
         $v=ua_validate($actor,$target,$data);
+        $approved=$target && $target['usertype']==='T' && $target['account_status']==='pending' && $v['account_status']==='active';
+        if($approved && ((int)$target['unverified'] || $v['email_changed'])) throw new PortalUserInput('Verify the Trade email address before approving this account.');
         // Existing administrators cannot remove their own access; also protect the last active administrator.
         if ($target && $target['role_code']==='system_admin' && $target['account_status']==='active' && ($v['role_code']!=='system_admin'||$v['account_status']!=='active')) {
             $q=$pdo->prepare("SELECT COUNT(*) FROM tblportaluseraccess p JOIN tblusers u ON u.id=p.user_id WHERE p.role_code='system_admin' AND p.account_status='active' AND u.usertype='A' AND p.user_id<>?");
@@ -89,13 +91,13 @@ function ua_save(PDO $pdo,array $actor,?int $id,array $data): array {
         foreach (['usertype','role_code','account_status','description','email','telephone'] as $field) {
             if (!$target || ($target[$field]??null)!==$v[$field]) $changes[$field]=in_array($field,['usertype','role_code','account_status'],true)?['from'=>$target[$field]??null,'to'=>$v[$field]]:'changed';
         }
-        ua_audit($pdo,(int)$actor['id'],$id,$target?'account_updated':'account_created',$changes);
+        ua_audit($pdo,(int)$actor['id'],$id,$approved?'trade_account_approved':($target?'account_updated':'account_created'),$changes);
         $saved=ua_select($pdo,$id,true);
         foreach (['username','usertype','role_code','account_status','description','email','telephone'] as $f) if (!$saved || ($saved[$f]??null)!==$v[$f]) throw new RuntimeException('Account readback mismatch');
         if ((int)$saved['access_revision'] <= (int)($target['access_revision'] ?? 0)) throw new RuntimeException('Audit readback mismatch');
         if ($token) ua_verify_token_saved($pdo,$id,$token);
         $pdo->commit();
-        return ['id'=>$id,'token'=>$token,'email'=>$v['email'],'username'=>$v['username']];
+        return ['id'=>$id,'token'=>$token,'email'=>$v['email'],'username'=>$v['username'],'approved'=>$approved];
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
 }
 function ua_verify_token_saved(PDO $pdo,int $id,string $token): void {

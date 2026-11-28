@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/functions/portal_auth.php';
+require_once __DIR__ . '/functions/account_security.php';
 $error = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $username = is_string($_POST['username'] ?? null) ? trim($_POST['username']) : '';
@@ -12,11 +12,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } else {
         try {
             $pdo = \App\Db\Db::pdo();
+            if (!security_rate('login', $username, 60, 10)) {
+                http_response_code(429); throw new LogicException('Rate limit');
+            }
             $user = portal_lookup($username);
-            if (!$user || empty($user['hash']) || !password_verify($password, $user['hash'])) {
+            // Run a password check even when the username is unknown.
+            $checked = password_verify($password, $user['hash'] ?? '$2y$12$8HVTYRQ2uKwcIldv71hmC.tVThcyfvU7SwM68wiivpbY2rM.9JbJa');
+            if (!$user || !$checked) {
                 $error = 'Invalid username or password.';
             } elseif (!portal_role_matches((string)$user['usertype'], (string)$user['role_code']) || $user['account_status'] !== 'active') {
-                $error = 'Account access is unavailable. Please contact LTC.';
+                $error = ($user['account_status'] === 'pending') ? 'Your account is awaiting LTC approval. Please verify your email if you have not already done so.' : 'Account access is unavailable. Please contact LTC.';
             } elseif (!portal_account_active($user)) {
                 $error = 'Please verify your email address before signing in.';
             } else {
@@ -32,6 +37,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $_SESSION['portal_auth_proof'] = hash('sha256', $user['hash']);
                 header('Location: ' . portal_home()); exit;
             }
+        } catch (LogicException $e) {
+            $error = 'Too many sign-in attempts. Please try again later.';
         } catch (Throwable $e) {
             error_log('LTC portal login failure: ' . get_class($e));
             $error = 'Sign in is temporarily unavailable. Please try again later.';
@@ -43,6 +50,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 <title>LTC Portal - Sign in</title><link rel="stylesheet" href="css/auth.css?v=20261004-1"></head>
 <body class="auth-page"><main class="auth-shell"><div class="auth-wrap"><img class="auth-logo" src="ltc_logo_600w.png" alt="LTC Tyres">
 <section class="auth-card"><div class="auth-head"><h1>Sign in to LTC Portal</h1><p>For LTC staff and Trade customers.</p></div><div class="auth-body">
+<?php if (isset($_GET['password_changed'])): ?><div class="auth-success">Please sign in with your new password if you have just changed it.</div><?php endif; ?>
 <?php if ($error): ?><div class="auth-error" role="alert"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
 <form method="post" action="login.php">
 <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(portal_login_csrf(), ENT_QUOTES, 'UTF-8'); ?>">

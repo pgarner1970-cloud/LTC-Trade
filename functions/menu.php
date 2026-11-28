@@ -52,7 +52,7 @@ $basketTotalText = number_format($basketTotal, 2);
 .ltc-mobile-links{position:absolute;right:0;top:calc(100% + 9px);min-width:195px;background:#fff;border:1px solid #dbe2ec;border-radius:.6rem;box-shadow:0 8px 22px rgba(0,0,0,.16);padding:.4rem;display:flex;flex-direction:column}
 .ltc-mobile-links a{color:#142b47;padding:.7rem .8rem;border-radius:.35rem}
 .ltc-mobile-links a:hover,.ltc-mobile-links a[aria-current="page"]{background:#eaf2ff}
-@media(max-width:767.98px){
+@media(max-width:900px){
  .ltc-nav-inner{min-height:56px;gap:.65rem;padding:0 .75rem}
  .ltc-brand{font-size:1.22rem;margin-right:auto}
  .ltc-nav-links{display:none}
@@ -68,10 +68,12 @@ $ltcNavCurrent = static function ($pages) use ($ltcPage) {
 };
 $ltcLinks = $ltcStaff ? [
     ['staff-dashboard.php', 'Dashboard', ['staff-dashboard.php']],
+    ['my-account.php', 'My Account', ['my-account.php']],
     ['logout.php', 'Logout', []],
 ] : [
     ['stock-multi.php', 'Tyre Search', ['stock-multi.php','stock.php']],
     ['index.php', 'Orders', ['index.php']],
+    ['my-account.php', 'My Account', ['my-account.php']],
     ['logout.php', 'Logout', []],
 ];
 if ($ltcCanListUsers) array_splice($ltcLinks, 1, 0, [['staff-users.php','User Administration',['staff-users.php','staff-user-edit.php']]]);

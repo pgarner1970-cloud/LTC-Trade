@@ -5,10 +5,7 @@
  */
 
 function email_base_url(): string {
-  // Prefer the current request host if available, otherwise fall back to production host.
-  $host = $_SERVER['HTTP_HOST'] ?? 'tradeconnect.tyres4sale.com';
-  // Most email clients block mixed content; force https.
-  return 'https://' . $host;
+  return 'https://trade.tyres4sale.com';
 }
 
 function email_logo_url(): string {

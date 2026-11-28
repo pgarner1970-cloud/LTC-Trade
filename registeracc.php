@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/functions/account_security.php';
 require_once __DIR__ . '/functions/db.php';
 require_once __DIR__ . '/functions/email_template.php';
 
@@ -7,7 +8,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 function reg_value(string $key): string {
-    return htmlspecialchars((string)($_POST[$key] ?? ''), ENT_QUOTES, 'UTF-8');
+    return security_h(security_field($key));
 }
 function reg_csrf(): string {
     if (empty($_SESSION['register_csrf'])) {
@@ -33,15 +34,15 @@ $success = '';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $company   = trim((string)($_POST['company'] ?? ''));
-    $telephone = trim((string)($_POST['telephone'] ?? ''));
-    $username  = trim((string)($_POST['username'] ?? ''));
-    $email     = trim((string)($_POST['email'] ?? ''));
-    $confemail = trim((string)($_POST['confemail'] ?? ''));
-    $pass      = (string)($_POST['userpass'] ?? '');
-    $confpass  = (string)($_POST['confpass'] ?? '');
-    $csrf      = (string)($_POST['csrf'] ?? '');
-    $website   = trim((string)($_POST['website'] ?? ''));
+    $company   = trim(security_field('company'));
+    $telephone = trim(security_field('telephone'));
+    $username  = trim(security_field('username'));
+    $email     = trim(security_field('email'));
+    $confemail = trim(security_field('confemail'));
+    $pass      = security_field('userpass');
+    $confpass  = security_field('confpass');
+    $csrf      = security_field('csrf');
+    $website   = trim(security_field('website'));
 
     if (empty($_SESSION['register_csrf']) || !hash_equals((string)$_SESSION['register_csrf'], $csrf)) {
         $error = 'Your registration session has expired. Please refresh the page and try again.';
@@ -49,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Registration could not be completed.';
     } elseif ($company === '' || $telephone === '' || $username === '' || $email === '' || $pass === '') {
         $error = 'Please complete all required fields.';
-    } elseif (strlen($company) > 150 || strlen($telephone) > 40 || strlen($username) > 50 || strlen($email) > 254) {
+    } elseif (strlen($company) > 150 || strlen($telephone) > 12 || strlen($username) > 50 || strlen($email) > 254) {
         $error = 'One or more fields are too long.';
     } elseif (!preg_match('/^[A-Za-z0-9._-]{4,50}$/', $username)) {
         $error = 'Username must be 4–50 characters using letters, numbers, dot, underscore or hyphen.';
@@ -57,12 +58,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Please enter a valid email address.';
     } elseif (strcasecmp($email, $confemail) !== 0) {
         $error = 'Email addresses do not match.';
-    } elseif (strlen($pass) < 10 || strlen($pass) > 200) {
-        $error = 'Password must be at least 10 characters.';
+    } elseif (!AccountSecurity::passwordValid($pass, $pass)) {
+        $error = 'Password must be 12–72 bytes long.';
     } elseif ($pass !== $confpass) {
         $error = 'Passwords do not match.';
     } else {
         try {
+            if (!security_rate('registration', $username, 12, 3, 900)) {
+                http_response_code(429); throw new LogicException('Rate limit');
+            }
             $stmt = $pdo->prepare("
                 SELECT 1
                 FROM tblusers
@@ -76,36 +80,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $plainToken = bin2hex(random_bytes(32));
                 $tokenHash = hash('sha256', $plainToken);
-                $expires = (new DateTimeImmutable('+60 minutes'))->format('Y-m-d H:i:s');
                 $passwordHash = password_hash($pass, PASSWORD_DEFAULT);
 
                 $pdo->beginTransaction();
                 $ins = $pdo->prepare("
                     INSERT INTO tblusers
                       (username, email, hash, usertype, description, telephone, otp_code, verification_token_hash, verification_expires_at)
-                    VALUES (?, ?, ?, 'T', ?, ?, NULL, ?, ?)
+                    VALUES (?, ?, ?, 'T', ?, ?, NULL, ?, DATE_ADD(NOW(), INTERVAL 60 MINUTE))
                 ");
-                $ins->execute([$username, $email, $passwordHash, $company, $telephone, $tokenHash, $expires]);
+                $ins->execute([$username, $email, $passwordHash, $company, $telephone, $tokenHash]);
 
-                // Preserve the current self-registration policy until approval controls are introduced.
-                $access = $pdo->prepare("INSERT INTO tblportaluseraccess (user_id,role_code,account_status) VALUES (?, 'trade_customer', 'active')");
-                $access->execute([$pdo->lastInsertId()]);
-
-                if (!reg_mail($email, $username, $plainToken)) {
-                    throw new RuntimeException('Verification email could not be handed to the mail server.');
-                }
-
+                $id=(int)$pdo->lastInsertId();
+                $access = $pdo->prepare("INSERT INTO tblportaluseraccess (user_id,role_code,account_status) VALUES (?, 'trade_customer', 'pending')");
+                $access->execute([$id]);
+                AccountSecurity::audit($pdo,$id,'trade_registration');
+                $check=$pdo->prepare("SELECT u.verification_token_hash,p.role_code,p.account_status FROM tblusers u JOIN tblportaluseraccess p ON p.user_id=u.id WHERE u.id=?");
+                $check->execute([$id]);$saved=$check->fetch(PDO::FETCH_ASSOC);
+                if(!$saved||$saved['role_code']!=='trade_customer'||$saved['account_status']!=='pending'||!hash_equals($tokenHash,(string)$saved['verification_token_hash']))throw new RuntimeException('Registration readback failed');
                 $pdo->commit();
                 unset($_SESSION['register_csrf']);
-                $success = 'Account created. Please check your email and verify your address before signing in.';
+                try {$sent=reg_mail($email,$username,$plainToken);}catch(Throwable $e){$sent=false;}
+                $success = $sent ? 'Account created. Verify your email address, then wait for LTC to approve your account.' : 'Account created and awaiting LTC approval. The verification email could not be sent. Please contact LTC to resend it.';
                 $_POST = [];
             }
+        } catch (LogicException $e) {
+            $error = 'Too many registration attempts. Please try again later.';
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
             $error = 'Registration could not be completed. Please try again later.';
-            error_log('LTC registration error: ' . $e->getMessage());
+            error_log('LTC registration error: ' . get_class($e));
         }
     }
 }
@@ -132,12 +137,12 @@ $csrfToken = reg_csrf();
 <div class="auth-hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
 <div class="auth-grid">
 <div class="auth-field auth-full"><label for="company">Company name</label><input id="company" name="company" maxlength="150" required autocomplete="organization" value="<?php echo reg_value('company'); ?>"></div>
-<div class="auth-field"><label for="telephone">Telephone</label><input id="telephone" name="telephone" maxlength="40" required autocomplete="tel" inputmode="tel" value="<?php echo reg_value('telephone'); ?>"></div>
+<div class="auth-field"><label for="telephone">Telephone</label><input id="telephone" name="telephone" maxlength="12" required autocomplete="tel" inputmode="tel" value="<?php echo reg_value('telephone'); ?>"></div>
 <div class="auth-field"><label for="username">Username</label><input id="username" name="username" minlength="4" maxlength="50" pattern="[A-Za-z0-9._-]{4,50}" required autocomplete="username" value="<?php echo reg_value('username'); ?>"><div class="auth-help">4–50 characters: letters, numbers, dot, underscore or hyphen.</div></div>
 <div class="auth-field"><label for="email">Email</label><input id="email" type="email" name="email" maxlength="254" required autocomplete="email" value="<?php echo reg_value('email'); ?>"></div>
 <div class="auth-field"><label for="confemail">Confirm email</label><input id="confemail" type="email" name="confemail" maxlength="254" required autocomplete="email" value="<?php echo reg_value('confemail'); ?>"></div>
-<div class="auth-field"><label for="userpass">Password</label><div class="auth-password"><input id="userpass" type="password" name="userpass" minlength="10" maxlength="200" required autocomplete="new-password"><button class="auth-show" type="button" data-show-password="userpass">Show</button></div><div class="auth-help">Use at least 10 characters.</div></div>
-<div class="auth-field"><label for="confpass">Confirm password</label><div class="auth-password"><input id="confpass" type="password" name="confpass" minlength="10" maxlength="200" required autocomplete="new-password"><button class="auth-show" type="button" data-show-password="confpass">Show</button></div></div>
+<div class="auth-field"><label for="userpass">Password</label><div class="auth-password"><input id="userpass" type="password" name="userpass" minlength="12" maxlength="72" required autocomplete="new-password"><button class="auth-show" type="button" data-show-password="userpass">Show</button></div><div class="auth-help">Use at least 12 characters.</div></div>
+<div class="auth-field"><label for="confpass">Confirm password</label><div class="auth-password"><input id="confpass" type="password" name="confpass" minlength="12" maxlength="72" required autocomplete="new-password"><button class="auth-show" type="button" data-show-password="confpass">Show</button></div></div>
 <div class="auth-full"><button class="auth-btn" type="submit">Create Trade Account</button></div>
 </div></form>
 <?php endif; ?>
