@@ -1,14 +1,15 @@
 <?php
-// Trade system top navigation with basket summary
+// Shared portal navigation; staff routes are authorised independently.
 if (session_status() === PHP_SESSION_NONE) {
   session_start();
 }
 
+$ltcStaff = ($_SESSION['usertype'] ?? '') === 'A';
 $basketQty = 0;
 $basketSub = 0.0;
 $basketTotal = 0.0;
 
-try {
+if (!$ltcStaff) try {
   require_once __DIR__ . '/db.php';
   $stmt = $pdo->prepare("
     SELECT
@@ -64,28 +65,38 @@ $ltcPage = basename(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: ''
 $ltcNavCurrent = static function ($pages) use ($ltcPage) {
     return in_array($ltcPage, $pages, true) ? ' aria-current="page"' : '';
 };
+$ltcLinks = $ltcStaff ? [
+    ['staff-dashboard.php', 'Dashboard', ['staff-dashboard.php']],
+    ['logout.php', 'Logout', []],
+] : [
+    ['stock-multi.php', 'Tyre Search', ['stock-multi.php','stock.php']],
+    ['index.php', 'Orders', ['index.php']],
+    ['logout.php', 'Logout', []],
+];
 ?>
-<nav class="ltc-nav" aria-label="Trade navigation">
+<nav class="ltc-nav" aria-label="Portal navigation">
   <div class="ltc-nav-inner">
-    <a class="ltc-brand" href="index.php">LTC Tyres</a>
+    <a class="ltc-brand" href="<?php echo $ltcStaff ? 'staff-dashboard.php' : 'index.php'; ?>"><?php echo $ltcStaff ? 'LTC Staff Portal' : 'LTC Tyres'; ?></a>
     <div class="ltc-nav-links">
-      <a href="stock-multi.php"<?php echo $ltcNavCurrent(['stock-multi.php','stock.php'], $ltcPage); ?>>Tyre Search</a>
-      <a href="index.php"<?php echo $ltcNavCurrent(['index.php'], $ltcPage); ?>>Orders</a>
-      <a href="logout.php">Logout</a>
+      <?php foreach ($ltcLinks as [$href, $label, $pages]): ?>
+        <a href="<?php echo $href; ?>"<?php echo $ltcNavCurrent($pages); ?>><?php echo $label; ?></a>
+      <?php endforeach; ?>
     </div>
+    <?php if (!$ltcStaff): ?>
     <a class="ltc-basket" href="basket.php" aria-label="Basket, <?php echo (int)$basketQty; ?> tyres"<?php echo $ltcNavCurrent(['basket.php','checkout.php'], $ltcPage); ?>>
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
       <span class="d-none d-md-inline">Basket</span>
       <span class="ltc-count"><?php echo (int)$basketQty; ?></span>
     </a>
+    <?php endif; ?>
     <details class="ltc-mobile-menu">
       <summary aria-label="Open navigation menu" title="Menu">
         <span class="ltc-menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span>
       </summary>
       <div class="ltc-mobile-links">
-        <a href="stock-multi.php"<?php echo $ltcNavCurrent(['stock-multi.php','stock.php'], $ltcPage); ?>>Tyre Search</a>
-        <a href="index.php"<?php echo $ltcNavCurrent(['index.php'], $ltcPage); ?>>Orders</a>
-        <a href="logout.php">Logout</a>
+        <?php foreach ($ltcLinks as [$href, $label, $pages]): ?>
+        <a href="<?php echo $href; ?>"<?php echo $ltcNavCurrent($pages); ?>><?php echo $label; ?></a>
+      <?php endforeach; ?>
       </div>
     </details>
   </div>

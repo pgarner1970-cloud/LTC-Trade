@@ -1,5 +1,6 @@
 <?php
-require_once __DIR__ . "/functions/trade_guard.php";
+require_once __DIR__ . "/functions/portal_auth.php";
+if (portal_role() === 'A') { header('Location: staff-dashboard.php'); exit; }
 trade_require(true);
 ?>
 <html lang="en">
