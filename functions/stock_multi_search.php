@@ -61,7 +61,7 @@ try {
         if (count($out)>=2000) trade_json(['error'=>'Too many matches. Narrow your search.'],400);
         $price=number_format((float)$row['UnitTrade'],2,'.','');
         $public=['EAN'=>$ean,'Manufacturer'=>(string)$row['Manufacturer'],
-            'TyreDesc'=>(string)$row['TyreDesc'],'LTCClass'=>(string)$row['LTCClass'],
+            'TyreDesc'=>(string)$row['TyreDesc'],'LTCClass'=>(string)$row['LTCClass'],'Speed'=>(string)$row['Speed'],
             'RollingRes'=>(string)$row['RollingRes'],'WetGrip'=>(string)$row['WetGrip'],'NoisePerf'=>(string)$row['NoisePerf'],
             'DeliveryDate'=>$delivery['date'],'DeliveryLabel'=>$delivery['label']];
         if($customerView){

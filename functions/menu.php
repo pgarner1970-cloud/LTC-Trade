@@ -77,6 +77,7 @@ $ltcLinks = $ltcStaff ? [
     ['my-account.php', 'My Account', ['my-account.php','two-factor.php']],
     ['logout.php', 'Logout', []],
 ];
+array_splice($ltcLinks, $ltcStaff ? 2 : 1, 0, [['smart-search.php','Smart Search (preview)',['smart-search.php']]]);
 if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'pricing_view')) array_splice($ltcLinks, 1, 0, [['staff-pricing.php','Pricing',['staff-pricing.php','staff-pricing-preview.php','staff-pricing-edit.php','staff-pricing-legacy.php','staff-trade-pricing-rule.php','staff-trade-pricing-level.php','staff-trade-pricing-test.php']]]);
 if ($ltcCanListUsers) array_splice($ltcLinks, 1, 0, [['staff-users.php','User Administration',['staff-users.php','staff-user-edit.php']]]);
 ?>
