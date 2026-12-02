@@ -3,8 +3,13 @@ require_once __DIR__ . '/trade_guard.php';
 trade_require();
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/../app/Services/PricingService.php';
+require_once __DIR__ . '/../app/Services/TyreSearchService.php';
 require_once __DIR__ . '/deliveryfunctions.php';
 require_once __DIR__ . '/trade_tokens.php';
+require_once __DIR__ . '/../app/Services/CustomerPricing.php';
+$view=$_POST['view']??'trade';
+if(!in_array($view,['trade','customer'],true))trade_json(['error'=>'Invalid search view.'],400);
+$customerView=$view==='customer';
 
 // Search the private database directly. Never forward the public API response.
 $values = [];
@@ -13,16 +18,20 @@ foreach (['w','p','r','s','f','wg','availability'] as $key) {
     if (!is_string($value) || strlen($value) > 20) trade_json(['error'=>'Invalid search.'], 400);
     $values[$key] = trim($value);
 }
-foreach (['w','p','r'] as $key) {
-    if (!preg_match('/\A\d{1,4}(?:\.\d{1,2})?\z/D', $values[$key])) trade_json(['error'=>'Select a complete tyre size.'], 400);
+try {
+    [$conditions,$args] = \App\Services\TyreSearchService::fitmentConditions($values);
+} catch (InvalidArgumentException $e) {
+    trade_json(['error'=>'Select a complete tyre size.'],400);
 }
-$conditions = ['t.Width = ?', 't.Ratio = ?', 't.Diameter = ?', 't.Stock > 0', 't.UnitBuyPrice > 0', 'u.TradeEnabled = 1', 'u.Active = 1', "t.EAN IS NOT NULL AND t.EAN <> ''"];
-$args = [$values['w'], $values['p'], $values['r']];
+$conditions = array_merge($conditions, ['t.Stock > 0', 't.UnitBuyPrice > 0', 'u.TradeEnabled = 1', 'u.Active = 1', "t.EAN IS NOT NULL AND t.EAN <> ''"]);
 foreach (['f','wg'] as $key) {
     if ($values[$key] !== '' && $values[$key] !== 'ALL' && !preg_match('/\A[A-G]{1,7}\z/D', $values[$key])) trade_json(['error'=>'Invalid label filter.'],400);
 }
 try {
-    $snapshot=\App\Services\PricingService::snapshot($pdo,(int)portal_current()['id']);
+    $userId=(int)portal_current()['id'];
+    $retailRule=$customerView?\App\Services\CustomerPricing::load($pdo,$userId):null;
+    if($customerView && $retailRule===null)trade_json(['error'=>'Set your retail markup in My Account before using Customer View.'],409);
+    $snapshot=\App\Services\PricingService::snapshot($pdo,$userId);
     $sql = 'SELECT t.EAN,t.Supplier,t.Manufacturer,t.TyreDesc,t.LTCClass,t.Speed,t.RollingRes,t.WetGrip,t.NoisePerf,
                    '.\App\Services\PricingService::selectPrice($snapshot).'
             FROM tbltyredata t'.\App\Services\PricingService::rimJoin($snapshot).'
@@ -35,7 +44,7 @@ try {
     $rows=\App\Services\PricingService::priceRows($snapshot,$rows);
     $out=[]; $seen=[]; $deliveries=[];
     $now = new DateTimeImmutable('now',new DateTimeZone('Europe/London'));
-    trade_prune_tokens('offer', 2000);
+    if(!$customerView)trade_prune_tokens('offer', 2000);
     foreach ($rows as $row) {
         $ean=(string)$row['EAN']; $source=(string)$row['Supplier'];
         if (isset($seen[$ean]) || (float)$row['UnitTrade'] <= 0) continue;
@@ -51,11 +60,17 @@ try {
         }
         if (count($out)>=2000) trade_json(['error'=>'Too many matches. Narrow your search.'],400);
         $price=number_format((float)$row['UnitTrade'],2,'.','');
-        $id=trade_issue_token('offer',['ean'=>$ean,'source'=>$source,'price'=>$price,'date'=>$delivery['date']],1800);
-        $out[]=['OfferId'=>$id,'EAN'=>$ean,'Manufacturer'=>(string)$row['Manufacturer'],
+        $public=['EAN'=>$ean,'Manufacturer'=>(string)$row['Manufacturer'],
             'TyreDesc'=>(string)$row['TyreDesc'],'LTCClass'=>(string)$row['LTCClass'],
             'RollingRes'=>(string)$row['RollingRes'],'WetGrip'=>(string)$row['WetGrip'],'NoisePerf'=>(string)$row['NoisePerf'],
-            'UnitTrade'=>$price,'DeliveryDate'=>$delivery['date'],'DeliveryLabel'=>$delivery['label']];
+            'DeliveryDate'=>$delivery['date'],'DeliveryLabel'=>$delivery['label']];
+        if($customerView){
+            $public['UnitRetail']=\App\Services\CustomerPricing::garageQuote($price,$retailRule);
+        }else{
+            $public['OfferId']=trade_issue_token('offer',['ean'=>$ean,'source'=>$source,'price'=>$price,'date'=>$delivery['date']],1800);
+            $public['UnitTrade']=$price;
+        }
+        $out[]=$public;
     }
     trade_json($out);
 } catch (Throwable $e) {

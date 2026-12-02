@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . "/functions/trade_guard.php";
 trade_require(true);
+$customerView=($_GET['view']??'')==='customer';
 ?>
 <html lang="en">
 
@@ -24,7 +25,7 @@ trade_require(true);
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.datatables.net/v/bs5/jq-3.7.0/dt-2.2.2/datatables.min.js" integrity="sha384-WcZXtPeSp12Ybwm08R/IL8F3bMhrj0WW6jKsqKXTqJSwCSkISe4unYVY8Vzc1RZc" crossorigin="anonymous"></script>
     <script src="js/toastr.min.js"></script>
-    <script src="js/stock_multi.js?v=20261128-security1"></script>
+    <script src="js/stock_multi.js?v=20261202-customer-view1"></script>
     <style>
       .offer-actions { display:inline-flex; gap:.35rem; align-items:center; }
       .offer-qty { width:3.3rem; min-width:3.3rem; padding:.2rem; text-align:center; }
@@ -98,18 +99,18 @@ trade_require(true);
     </style>
 </head>
 
-<body>
+<body data-search-view="<?= $customerView?'customer':'trade' ?>">
 
     <div id="wrapper">
 
-        <?php include("functions/menu.php"); ?>
+        <?php if(!$customerView) include("functions/menu.php"); ?>
 
 
         <!-- Page Content -->
         <div id="page-content-wrapper">
 
             <div class="container-fluid">
-                <h3>Tyre Search</h3>
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 my-2"><h3>Tyre Search<?= $customerView?' – Customer View':'' ?></h3><a id="switch-view" class="btn btn-outline-primary" href="stock-multi.php<?= $customerView?'':'?view=customer' ?>"><?= $customerView?'Return to Trade View':'Customer View' ?></a></div><?php if($customerView):?><p>Retail prices include VAT. To purchase tyres, return to Trade View.</p><?php endif;?>
 				<form name="search" id="search" class="row gy-2 gx-3 align-items-center">
 
                     <!-- NEW: Quick tyre size input -->

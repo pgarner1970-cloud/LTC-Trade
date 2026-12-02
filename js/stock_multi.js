@@ -1,4 +1,22 @@
 $(document).ready(function () {
+  var customerView = document.body.getAttribute("data-search-view") === "customer";
+  var priceField = customerView ? "UnitRetail" : "UnitTrade";
+  // Reload the page so the normal pricing DOM is discarded before showing a customer.
+  $("#switch-view").on("click", function (event) {
+    event.preventDefault();
+    saveFilters();
+    var target = $(this).attr("href");
+    if (searchSequence > 0) target += (target.indexOf("?") < 0 ? "?" : "&") + "repeat=1";
+    window.location.replace(target);
+  });
+  var loadingFilters = true;
+  var repeatSearch = new URLSearchParams(window.location.search).get("repeat") === "1";
+  $(document).one("ajaxStop", function () {
+    restoreFilters();
+    loadingFilters = false;
+    if (repeatSearch && $("#width").val() && $("#profile").val() && $("#rim").val()) $("#search").trigger("submit");
+  });
+
   function escapeHtml(value) {
     return $("<div>").text(value == null ? "" : String(value)).html();
   }
@@ -26,6 +44,7 @@ $(document).ready(function () {
   }
 
   function saveFilters() {
+    if (loadingFilters) return;
     var filters = {
       tyresize: $("#tyresize").val() || "",
       width: $("#width").val() || "",
@@ -148,8 +167,7 @@ $(document).ready(function () {
       applySelectValue($("#fuel"), saved.fuel);
       applySelectValue($("#wetgrip"), saved.wetgrip);
       toggleClearBrandButton();
-      return;
-    }
+    } else {
 
     // Otherwise restore selects normally
     applySelectValue($("#width"), saved.width);
@@ -159,6 +177,7 @@ $(document).ready(function () {
     applySelectValue($("#manufacturer"), saved.manufacturer);
     applySelectValue($("#fuel"), saved.fuel);
     applySelectValue($("#wetgrip"), saved.wetgrip);
+    }
 
     ["season", "runflat", "availability", "sort"].forEach(function (key) {
       var sel = {season:"#season-filter",runflat:"#runflat-filter",availability:"#availability-filter",sort:"#sort-results"}[key];
@@ -214,8 +233,7 @@ $(document).ready(function () {
         var widthDesc = response[i]["widthDesc"];
         $("#width").append($("<option>").val(widthDesc).text(widthDesc));
       }
-      restoreFilters();
-      applyTyreSizeToSelectsFromInput();
+
     }
   });
 
@@ -229,8 +247,7 @@ $(document).ready(function () {
         var profileDesc = response[i]["profileDesc"];
         $("#profile").append($("<option>").val(profileDesc).text(profileDesc));
       }
-      restoreFilters();
-      applyTyreSizeToSelectsFromInput();
+
     }
   });
 
@@ -244,8 +261,7 @@ $(document).ready(function () {
         var rimDesc = response[i]["rimDesc"];
         $("#rim").append($("<option>").val(rimDesc).text(rimDesc));
       }
-      restoreFilters();
-      applyTyreSizeToSelectsFromInput();
+
     }
   });
 
@@ -260,7 +276,6 @@ $(document).ready(function () {
         var speedDesc = response[i]["speedDesc"];
         $("#speed").append($("<option>").val(speedDesc).text(speedDesc));
       }
-      restoreFilters();
     }
   });
 
@@ -291,12 +306,10 @@ $(document).ready(function () {
         $("#manufacturer").append($("<option>").val(m).text(m));
       }
 
-      restoreFilters();
     }
   });
 
   // fuel/wetgrip are hard-coded in HTML, restore once at start too
-  restoreFilters();
   toggleClearBrandButton();
 
   $(document).on("change", "#season-filter,#runflat-filter,#availability-filter,#sort-results", function () {
@@ -330,7 +343,8 @@ $(document).ready(function () {
       s: $("#speed option:selected").val(),
       f: $("#fuel option:selected").val(),
       wg: $("#wetgrip option:selected").val(),
-      availability: $("#availability-filter").val()
+      availability: $("#availability-filter").val(),
+      view: customerView ? "customer" : "trade"
     };
 
 
@@ -414,7 +428,7 @@ $(document).ready(function () {
           products = products.filter(function (p) { return (byEan[String(p.EAN)] || []).length > 0; });
           var sort = $("#sort-results").val();
           function minPrice(p) {
-            return Math.min.apply(null, byEan[String(p.EAN)].map(function (o) { return Number(o.UnitTrade); }));
+            return Math.min.apply(null, byEan[String(p.EAN)].map(function (o) { return Number(o[priceField]); }));
           }
           function earliestDate(p) {
             return byEan[String(p.EAN)].map(function (o) { return o.DeliveryDate; }).sort()[0];
@@ -426,7 +440,7 @@ $(document).ready(function () {
           });
           var html = "<div class='table-responsive mt-3 multi-stock-desktop'><table class='table table-sm align-middle multi-stock-table'>";
           var mobileHtml = "<div class='stock-mobile-list'>";
-          html += "<thead><tr><th>Manufacturer</th><th>Description</th><th>Class</th><th>Fuel</th><th>Wet</th><th>Noise</th><th>Trade (exc VAT)</th><th>Delivery</th><th></th></tr></thead><tbody>";
+          html += "<thead><tr><th>Manufacturer</th><th>Description</th><th>Class</th><th>Fuel</th><th>Wet</th><th>Noise</th><th>" + (customerView ? "Retail (inc VAT)" : "Trade (exc VAT)") + "</th><th>Delivery</th>" + (customerView ? "" : "<th></th>") + "</tr></thead><tbody>";
           var rendered = 0;
 
           products.forEach(function (product, productIndex) {
@@ -434,7 +448,7 @@ $(document).ready(function () {
             if (!list.length) return;
 
             list.sort(function (a, b) {
-              return parseFloat(a.UnitTrade) - parseFloat(b.UnitTrade);
+              return parseFloat(a[priceField]) - parseFloat(b[priceField]);
             });
 
             var earliest = list.reduce(function (min, o) {
@@ -456,13 +470,13 @@ $(document).ready(function () {
                 html += "<td rowspan='" + rowspan + "'>" + escapeHtml(product.NoisePerf) + "</td>";
               }
 
-              html += "<td class='trade-price'>£" + escapeHtml(offer.UnitTrade) + "</td>";
+              html += "<td class='trade-price'>£" + escapeHtml(offer[priceField]) + "</td>";
               html += "<td class='delivery-cell'><span class='delivery-label'>" + escapeHtml(offer.DeliveryLabel) + "</span>";
               if (offer.DeliveryDate === earliest && list.some(function (x) { return x.DeliveryDate !== earliest; })) {
                 html += " <span class='badge text-bg-success'>Earliest</span>";
               }
               html += "</td>";
-              html += "<td><span class='offer-actions'><span class='qty-stepper'><button type='button' class='qty-minus' aria-label='Decrease quantity'>−</button><input class='offer-qty' type='number' min='1' max='99' value='2' aria-label='Quantity'><button type='button' class='qty-plus' aria-label='Increase quantity'>+</button></span><button type='button' data-offer='" + escapeAttr(offer.OfferId) + "' class='btn btn-info btn-sm buy'>Add</button></span></td>";
+              if (!customerView) html += "<td><span class='offer-actions'><span class='qty-stepper'><button type='button' class='qty-minus' aria-label='Decrease quantity'>−</button><input class='offer-qty' type='number' min='1' max='99' value='2' aria-label='Quantity'><button type='button' class='qty-plus' aria-label='Increase quantity'>+</button></span><button type='button' data-offer='" + escapeAttr(offer.OfferId) + "' class='btn btn-info btn-sm buy'>Add</button></span></td>";
               html += "</tr>";
             });
             mobileHtml += "<article class='stock-mobile-card'>";
@@ -471,10 +485,12 @@ $(document).ready(function () {
             mobileHtml += "<div class='stock-card-labels'><span>Fuel: " + escapeHtml(product.RollingRes) + "</span><span>Wet: " + escapeHtml(product.WetGrip) + "</span><span>Noise: " + escapeHtml(product.NoisePerf) + " dB</span></div>";
             list.forEach(function (offer) {
               var isEarliest = offer.DeliveryDate === earliest && list.some(function (x) { return x.DeliveryDate !== earliest; });
-              mobileHtml += "<div class='stock-card-offer'><div><div class='stock-card-price'>£" + escapeHtml(offer.UnitTrade) + " <small class='text-muted fw-normal'>exc VAT</small></div>";
+              mobileHtml += "<div class='stock-card-offer'><div><div class='stock-card-price'>£" + escapeHtml(offer[priceField]) + " <small class='text-muted fw-normal'>" + (customerView ? "inc VAT" : "exc VAT") + "</small></div>";
               mobileHtml += "<div class='stock-card-delivery" + (/^(today|tomorrow)$/i.test(String(offer.DeliveryLabel || "").trim()) ? "" : " delivery-later") + "'>Delivery: " + escapeHtml(offer.DeliveryLabel);
               if (isEarliest) mobileHtml += " <span class='badge text-bg-success'>Earliest</span>";
-              mobileHtml += "</div></div><span class='offer-actions'><span class='qty-stepper'><button type='button' class='qty-minus' aria-label='Decrease quantity'>−</button><input class='offer-qty' type='number' min='1' max='99' value='2' aria-label='Quantity'><button type='button' class='qty-plus' aria-label='Increase quantity'>+</button></span><button type='button' data-offer='" + escapeAttr(offer.OfferId) + "' class='btn btn-info btn-sm buy'>Add</button></span></div>";
+              mobileHtml += "</div></div>";
+              if (!customerView) mobileHtml += "<span class='offer-actions'><span class='qty-stepper'><button type='button' class='qty-minus' aria-label='Decrease quantity'>−</button><input class='offer-qty' type='number' min='1' max='99' value='2' aria-label='Quantity'><button type='button' class='qty-plus' aria-label='Increase quantity'>+</button></span><button type='button' data-offer='" + escapeAttr(offer.OfferId) + "' class='btn btn-info btn-sm buy'>Add</button></span>";
+              mobileHtml += "</div>";
             });
             mobileHtml += "</article>";
             rendered++;
@@ -515,6 +531,7 @@ $(document).ready(function () {
   // Buy button
   // -----------------------------
   $(document).on("click", ".buy", function () {
+    if (customerView) return;
     var $button = $(this);
     var id = $button.attr("data-offer");
     var qty = Number($button.closest(".offer-actions").find(".offer-qty").val());
