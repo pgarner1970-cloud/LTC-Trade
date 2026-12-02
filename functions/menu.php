@@ -68,12 +68,12 @@ $ltcNavCurrent = static function ($pages) use ($ltcPage) {
 };
 $ltcLinks = $ltcStaff ? [
     ['staff-dashboard.php', 'Dashboard', ['staff-dashboard.php']],
-    ['my-account.php', 'My Account', ['my-account.php']],
+    ['my-account.php', 'My Account', ['my-account.php','two-factor.php']],
     ['logout.php', 'Logout', []],
 ] : [
     ['stock-multi.php', 'Tyre Search', ['stock-multi.php','stock.php']],
     ['index.php', 'Orders', ['index.php']],
-    ['my-account.php', 'My Account', ['my-account.php']],
+    ['my-account.php', 'My Account', ['my-account.php','two-factor.php']],
     ['logout.php', 'Logout', []],
 ];
 if ($ltcCanListUsers) array_splice($ltcLinks, 1, 0, [['staff-users.php','User Administration',['staff-users.php','staff-user-edit.php']]]);

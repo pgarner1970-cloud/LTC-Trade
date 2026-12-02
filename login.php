@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/functions/account_security.php';
+require_once __DIR__ . '/functions/portal_totp.php';
 $error = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $username = is_string($_POST['username'] ?? null) ? trim($_POST['username']) : '';
@@ -25,17 +25,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             } elseif (!portal_account_active($user)) {
                 $error = 'Please verify your email address before signing in.';
             } else {
-                $stmt = $pdo->prepare('UPDATE tblportaluseraccess SET last_login_at=NOW() WHERE user_id=? AND account_status=\'active\'');
-                $stmt->execute([$user['id']]);
-                if (!session_regenerate_id(true)) throw new RuntimeException('Session renewal failed');
-                $_SESSION = [];
-                $_SESSION['username'] = $user['username'];
-                $_SESSION['usertype'] = $user['usertype'];
-                $_SESSION['portal_user_id'] = (int)$user['id'];
-                $_SESSION['portal_role_code'] = $user['role_code'];
-                $_SESSION['portal_access_revision'] = (string)$user['access_revision'];
-                $_SESSION['portal_auth_proof'] = hash('sha256', $user['hash']);
-                header('Location: ' . portal_home()); exit;
+                if ($user['factor_id'] !== null) totp_begin($user);
+                portal_finish_login($user);
             }
         } catch (LogicException $e) {
             $error = 'Too many sign-in attempts. Please try again later.';

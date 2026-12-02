@@ -1,0 +1,6 @@
+The local QR renderer bundles the QRCode modules from qrcode-terminal (0.12.0,
+see npm qrcode-terminal package), originally QRCode for JavaScript,
+Copyright (c) 2009 Kazuhiko Arase, MIT licensed. The upstream qrcode-terminal
+package includes the Apache 2.0 license, reproduced alongside this notice.
+The source modules are preserved inside js/totp-qr.js; the bundling wrapper and
+canvas renderer are LTC additions. No QR codes are sent to any external service.
