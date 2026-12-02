@@ -33,7 +33,8 @@ try {
     if($action==='search'&&$staff){
         $size=[];foreach(['w','p','r'] as $k){$v=$_POST[$k]??'';if(!is_string($v)||!TyreSearchService::validDimension($v)||(float)$v<=0)throw new InvalidArgumentException('Select a complete tyre size.');$size[$k]=$v;}
         $supplier=$customer?'':($_POST['supplier']??'');if(!is_string($supplier)||strlen($supplier)>120)throw new InvalidArgumentException('Invalid supplier filter.');
-        trade_json(SmartSearch::staffResults($pdo,$size,$supplier,$customer));
+        $minqty=$_POST['minqty']??'1';TyreSearchService::minimumQuantity($minqty);
+        trade_json(SmartSearch::staffResults($pdo,$size,$supplier,$customer,$minqty));
     }
     trade_json(['error'=>'Invalid search action.'],400);
 } catch(InvalidArgumentException $e){trade_json(['error'=>$e->getMessage()],400);}

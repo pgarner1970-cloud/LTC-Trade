@@ -29,10 +29,15 @@ final class TyreSearchService
         }
         throw new InvalidArgumentException('Enter a complete tyre size, for example 2055516 or 205/55R16.');
     }
+    /** Restrict minimum stock to supported search quantities; do not expose stock counts. */
+    public static function minimumQuantity($value): int {
+        if (!is_string($value) || !in_array($value,['1','2','4'],true)) throw new InvalidArgumentException('Invalid minimum quantity.');
+        return (int)$value;
+    }
     /** Staff-only result set. Caller must enforce staff_search permission first. */
     public static function staffOffers(PDO $pdo,array $size,array $filters): array {
         [$where,$args]=self::fitmentConditions($size);
-        $where[]='t.Stock > 0';
+        $where[]='t.Stock >= ?'; $args[]=self::minimumQuantity($filters['minqty']??'1');
         $where[]='t.UnitBuyPrice > 0';
         $where[]='EXISTS (SELECT 1 FROM tbltyredataupdates u WHERE u.Supplier=t.Supplier AND u.Active=1)';
         foreach (['brand'=>'Manufacturer','supplier'=>'Supplier','speed'=>'Speed'] as $key=>$col) {

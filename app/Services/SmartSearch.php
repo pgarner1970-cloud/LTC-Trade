@@ -20,9 +20,9 @@ final class SmartSearch {
     public static function tierMap(array $rows): array {
         $map=[];foreach($rows as $r){$key=strtoupper(trim((string)$r['Manufacturer']));if($key==='')continue;$v=strtolower(trim((string)($r['banding']??'')));$tier=['budget'=>'Budget','mid-range'=>'Mid-Range','mid range'=>'Mid-Range','midrange'=>'Mid-Range','premium'=>'Premium'][$v]??null;if(array_key_exists($key,$map)&&$map[$key]!==$tier)$map[$key]=null;else $map[$key]=$tier;}return $map;
     }
-    public static function staffResults(PDO $pdo,array $size,string $supplier,bool $customer): array {
+    public static function staffResults(PDO $pdo,array $size,string $supplier,bool $customer,string $minqty='1'): array {
         $markup=CustomerPricing::staffMarkup($pdo,$size['r']);
-        $groups=TyreSearchService::staffOffers($pdo,$size,['supplier'=>$customer?'':$supplier]);
+        $groups=TyreSearchService::staffOffers($pdo,$size,['supplier'=>$customer?'':$supplier,'minqty'=>$minqty]);
         if(count($groups)>2000)throw new InvalidArgumentException('Too many matches. Narrow your search.');
         return self::projectStaff($groups,$markup,$customer);
     }

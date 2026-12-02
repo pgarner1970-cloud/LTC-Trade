@@ -23,7 +23,10 @@ try {
 } catch (InvalidArgumentException $e) {
     trade_json(['error'=>'Select a complete tyre size.'],400);
 }
-$conditions = array_merge($conditions, ['t.Stock > 0', 't.UnitBuyPrice > 0', 'u.TradeEnabled = 1', 'u.Active = 1', "t.EAN IS NOT NULL AND t.EAN <> ''"]);
+try { $minqty = \App\Services\TyreSearchService::minimumQuantity($_POST['minqty']??'1'); }
+catch (InvalidArgumentException $e) { trade_json(['error'=>'Invalid minimum quantity.'],400); }
+$conditions = array_merge($conditions, ['t.Stock >= ?', 't.UnitBuyPrice > 0', 'u.TradeEnabled = 1', 'u.Active = 1', "t.EAN IS NOT NULL AND t.EAN <> ''"]);
+$args[]=$minqty;
 foreach (['f','wg'] as $key) {
     if ($values[$key] !== '' && $values[$key] !== 'ALL' && !preg_match('/\A[A-G]{1,7}\z/D', $values[$key])) trade_json(['error'=>'Invalid label filter.'],400);
 }
