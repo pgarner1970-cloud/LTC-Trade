@@ -6,12 +6,12 @@ $customer=($_GET['view']??'')==='customer';
 header('X-Robots-Tag: noindex, nofollow');header('Referrer-Policy: no-referrer');
 function smart_h($v):string{return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
 ?><!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="smart-csrf" content="<?=smart_h(portal_login_csrf())?>"><?php if($trade&&!$customer)trade_csrf_meta();?><title>LTC – Smart Search preview</title><link rel="stylesheet" href="css/smart-search.css?v=2"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="smart-csrf" content="<?=smart_h(portal_login_csrf())?>"><?php if($trade&&!$customer)trade_csrf_meta();?><title>LTC – Smart Search</title><link rel="stylesheet" href="css/smart-search.css?v=20261202-nav1"></head>
 <body data-role="<?=$staff?'staff':'trade'?>" data-view="<?=$customer?'customer':'normal'?>" data-account="<?=(int)$user['id']?>">
 <?php if(!$customer){include __DIR__.'/functions/menu.php';}else{?><header class="ss-customer-header"><strong>Tyre selection</strong><span>Customer View · Prices include VAT</span></header><?php }?>
 <main id="smart-main" class="ss-main">
 <section class="ss-panel ss-search" aria-label="Smart Search">
-<div class="ss-heading"><div><p class="ss-eyebrow">LTC PORTAL · PREVIEW</p><h1>Smart Search</h1></div><div class="ss-top-actions"><a class="ss-button ss-outline" href="smart-search.php<?=$customer?'':'?view=customer'?>" id="ss-view"><?=$customer?'Return to working view':'Customer View'?></a><?php if(!$customer):?><a class="ss-button ss-quiet" href="<?=$staff?'staff-stock.php':'stock-multi.php'?>">Original search</a><?php endif;?></div></div>
+<div class="ss-heading"><div><p class="ss-eyebrow">LTC PORTAL</p><h1>Smart Search</h1></div><div class="ss-top-actions"><a class="ss-button ss-outline" href="smart-search.php<?=$customer?'':'?view=customer'?>" id="ss-view"><?=$customer?'Return to working view':'Customer View'?></a></div></div>
 <label class="ss-label" for="ss-input">Tyre size, brand or feature</label><div class="ss-combo" id="ss-combo"><div id="ss-tokens" class="ss-tokens"></div><input id="ss-input" type="search" maxlength="120" autocomplete="off" spellcheck="false" placeholder="e.g. 23555, Winter, Maxxis" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ss-suggestions"><button id="ss-submit" class="ss-button ss-primary" type="button">Search</button></div>
 <div id="ss-suggestions" role="listbox" hidden></div>
 <div class="ss-search-foot"><span>Choose a complete fitment to start. Add filters in any order.</span><div><button class="ss-link" id="ss-restore" type="button">Restore last search</button><button class="ss-link" id="ss-clear" type="button">Clear all</button></div></div>

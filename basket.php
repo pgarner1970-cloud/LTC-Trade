@@ -22,7 +22,7 @@ trade_require(true);
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/toastr.min.js"></script>
-    <script src="js/basket.js?v=20261202-pricing2d3"></script>
+    <script src="js/basket.js?v=20261202-nav1"></script>
 <style>
 .basket-card{border:1px solid #dce2e8;border-radius:.7rem;padding:1rem;margin-bottom:.75rem}
 .basket-price{color:#1558b0;font-weight:700;font-size:1.3rem}
