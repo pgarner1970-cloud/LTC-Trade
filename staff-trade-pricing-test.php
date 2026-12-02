@@ -1,20 +1,6 @@
 <?php
-require_once __DIR__.'/functions/trade_pricing_staff.php';
-use App\Services\TradePricingRules as Rules;
-use App\Services\TradePricingAdmin as Admin;
-use App\Services\PricingPreview as Preview;
-$actor=tp_guard();$pdo=\App\Db\Db::pdo();$error='';$result=null;$context=null;
-try{$customers=Admin::customers($pdo);$brands=$pdo->query("SELECT DISTINCT Manufacturer FROM tbltyredata WHERE Manufacturer IS NOT NULL AND Manufacturer<>'' ORDER BY Manufacturer")->fetchAll(PDO::FETCH_COLUMN);}catch(Throwable $e){http_response_code(503);exit('Pricing test data unavailable.');}
-$v=['account'=>'0','cost'=>'50.00','rim'=>'16','brand'=>'','source'=>'EXTERNAL'];
-if(($_SERVER['REQUEST_METHOD']??'GET')==='POST')try{
-    foreach(array_keys($v) as $k)$v[$k]=tp_field($k);
-    $id=Rules::integer($v['account'],0,2147483647,'Trade account');if($id&&!in_array($id,array_map(static fn($c)=>(int)$c['id'],$customers),true))throw new InvalidArgumentException('Choose a valid Trade account.');
-    $cost=Preview::amount(trim($v['cost']));if($cost<1)throw new InvalidArgumentException('Enter a positive buy price.');
-    $rim=Rules::rim($v['rim']);if($rim===null)throw new InvalidArgumentException('Enter a rim size.');
-    if(!in_array($v['source'],['LTC','EXTERNAL'],true)||strlen($v['brand'])>100)throw new InvalidArgumentException('Invalid tyre details.');
-    $s=Rules::load($pdo,$id);$context=Rules::context($s,['Manufacturer'=>$v['brand'],'Diameter'=>$rim,'Supplier'=>$v['source']]);$result=Rules::calculate($s['rules'],$context,$cost);$winner=Rules::choose($s['rules'],$context);
-}catch(InvalidArgumentException $e){$error=$e->getMessage();}catch(Throwable $e){$error='Unable to evaluate pricing rules. Check the configuration.';error_log('LTC Trade test failed: '.get_class($e));}
-tp_head('Test matching Trade rules','Simulation of the independent engine · No database changes');tp_messages($error);
-?>
-<section class="staff-panel tp-panel"><h2>Test a tyre quotation</h2><p>Enter a hypothetical tyre's buy price and matching details. The selected account's actual level and the existing manufacturer tier are used. This is a simulation even when the engine is disabled. The actual search still checks stock and supplier eligibility.</p><form method="post"><?php tp_csrf();?><div class="row g-3"><div class="col-md-6"><label class="form-label" for="account">Trade account</label><select class="form-select" id="account" name="account"><option value="0">Generic account (STANDARD)</option><?php foreach($customers as $c):?><option value="<?=tp_h($c['id'])?>"<?=((string)$c['id']===$v['account']?' selected':'')?>><?=tp_h($c['username'])?></option><?php endforeach;?></select></div><div class="col-md-6"><label for="cost" class="form-label">Buy price ex VAT (£)</label><input class="form-control" id="cost" name="cost" type="number" min="0.01" max="1000000" step="0.01" required value="<?=tp_h($v['cost'])?>"></div><div class="col-md-6"><label for="rim" class="form-label">Rim size</label><input class="form-control" id="rim" name="rim" type="number" min="1" max="99" step="0.01" required value="<?=tp_h($v['rim'])?>"></div><div class="col-md-6"><label for="brand" class="form-label">Manufacturer</label><input list="brands" class="form-control" id="brand" name="brand" maxlength="100" value="<?=tp_h($v['brand'])?>"><datalist id="brands"><?php foreach($brands as $b):?><option value="<?=tp_h($b)?>"><?php endforeach;?></datalist></div><div class="col-md-6"><label for="source" class="form-label">Stock source</label><select class="form-select" id="source" name="source"><option value="EXTERNAL"<?=$v['source']==='EXTERNAL'?' selected':''?>>External supplier</option><option value="LTC"<?=$v['source']==='LTC'?' selected':''?>>LTC own stock</option></select></div></div><button class="btn btn-primary mt-3">Calculate matching rule</button></form></section>
-<?php if($result):?><section class="staff-panel tp-panel"><h2>Matching rule: <?=tp_h($result['rule_name'])?></h2><p>Priority <?=tp_h($winner['priority'])?> · <?=tp_h(tp_conditions($winner))?> · <?=tp_h(tp_summary($winner))?>.</p><p>Account level: <?=tp_h($context['account_level'])?> · Manufacturer tier: <?=tp_h($context['tier_key']??'Unknown')?></p><div class="staff-metrics"><div><span>Buy cost (ex VAT)</span><strong><?=tp_h(Preview::money($cost))?></strong></div><div><span>Gross markup</span><strong><?=tp_h(Preview::money($result['markup']))?></strong></div><div><span>Trade selling price</span><strong><?=tp_h(Preview::money($result['sell']))?></strong></div></div><a href="staff-trade-pricing-rule.php?id=<?=tp_h($result['rule_id'])?>" class="btn btn-outline-primary">Review matched rule</a></section><?php endif;tp_end();
+require_once __DIR__.'/functions/portal_auth.php';
+portal_require_permission('pricing_view');
+header('Cache-Control: no-store, private');
+if(($_SERVER['REQUEST_METHOD']??'GET')!=='GET'){http_response_code(405);exit('This pricing route is retired.');}
+header('Location: staff-pricing.php',true,303);exit;

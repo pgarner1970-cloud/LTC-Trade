@@ -3,17 +3,17 @@ declare(strict_types=1);
 namespace App\Services;
 use PDO;
 use RuntimeException;
-require_once __DIR__.'/TradePricingRules.php';
+require_once __DIR__.'/RimTradePricing.php';
 /** Central pricing entry point. The legacy rim table is only read in rollback mode or legacy review. */
 final class PricingService
 {
     public const TRADE_UNIT_SQL='ROUND(t.UnitBuyPrice + r.rimMarkupTrade, 2)';
     public static function rulesEnabled(): bool {return getenv('PORTAL_TRADE_PRICING_RULES')==='1';}
-    public static function snapshot(PDO $pdo,int $userId): ?array {return self::rulesEnabled()?TradePricingRules::load($pdo,$userId):null;}
+    public static function snapshot(PDO $pdo,int $userId): ?array {return self::rulesEnabled()?RimTradePricing::load($pdo):null;}
     public static function selectPrice(?array $snapshot): string {return $snapshot===null?self::TRADE_UNIT_SQL.' AS UnitTrade':'CAST(ROUND(t.UnitBuyPrice,2) AS DECIMAL(12,2)) AS PricingCost,t.Diameter';}
     public static function rimJoin(?array $snapshot): string {return $snapshot===null?' JOIN tblrim r ON t.Diameter=r.rimDesc ': ' ';}
     public static function price(?array $snapshot,array $row): string {
-        if($snapshot!==null)return TradePricingRules::quote($snapshot,$row);
+        if($snapshot!==null)return RimTradePricing::quote($snapshot,$row);
         if(!isset($row['UnitTrade'])||!is_numeric($row['UnitTrade'])||(float)$row['UnitTrade']<=0)throw new RuntimeException('Invalid legacy Trade price.');
         return number_format((float)$row['UnitTrade'],2,'.','');
     }

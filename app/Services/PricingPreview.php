@@ -4,7 +4,7 @@ namespace App\Services;
 
 use InvalidArgumentException;
 
-/** Draft calculations only. Never used by live search, basket or checkout. */
+/** Shared integer-pence markup calculations. */
 final class PricingPreview
 {
     public static function amount(string $value, int $max = 100000000): int
