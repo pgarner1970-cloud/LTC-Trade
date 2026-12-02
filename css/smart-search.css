@@ -4,3 +4,16 @@
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 @media (min-width:901px) and (max-width:1200px){.ltc-nav .ltc-nav-inner{gap:.65rem}.ltc-nav .ltc-nav-links{display:none}.ltc-nav .ltc-mobile-menu{display:block;order:-1}.ltc-nav .ltc-brand{margin-right:auto}.ltc-nav .ltc-mobile-links{position:fixed;left:0;right:auto;top:58px;bottom:0;width:300px;overflow:auto;border-radius:0}}
+
+/* Tyre label grades: consistent in every role and responsive result layout. */
+.ss-rating-group{display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;vertical-align:middle}
+.ss-rating{display:inline-flex;align-items:center;justify-content:center;min-width:25px;height:24px;padding:0 5px;border:1px solid transparent;border-radius:4px;font-size:12px;font-weight:750;line-height:1;white-space:nowrap}
+.ss-rating-a{background:#d7f3df;color:#12552d;border-color:#96d5ab}
+.ss-rating-b{background:#e8f4c8;color:#3c5411;border-color:#bfd486}
+.ss-rating-c{background:#fff4b5;color:#645006;border-color:#e7ce6e}
+.ss-rating-d{background:#ffdfad;color:#793c0b;border-color:#edb77a}
+.ss-rating-e{background:#fbd4cf;color:#8b2420;border-color:#eba59d}
+.ss-rating-f{background:#f5b6b5;color:#781b20;border-color:#df9292}
+.ss-rating-g{background:#d98e96;color:#4f101b;border-color:#c27881}
+.ss-rating-unknown{background:#edf1f5;color:#526579;border-color:#dbe4ee}
+.ss-noise-value{min-width:24px;text-align:center;color:#536b82;font-variant-numeric:tabular-nums}
