@@ -21,8 +21,8 @@ final class CustomerPricing {
         $cost=PricingPreview::amount($trade);
         $method=$rule['method'];$n=$rule['markup_value'];
         if(!in_array($method,['fixed','percentage'],true)||!is_int($n)||$n<0||$n>100000)throw new InvalidArgumentException('Invalid retail markup.');
-        // Fixed uplift is VAT-inclusive; percentage is applied to the VAT-inclusive Trade price.
-        $total=$method==='fixed'?intdiv($cost*120+50,100)+$n:intdiv($cost*120*(10000+$n)+500000,1000000);
+        // Apply either uplift to the ex-VAT Trade price, then add VAT and round once.
+        $total=$method==='fixed'?intdiv(($cost+$n)*120+50,100):intdiv($cost*(10000+$n)*120+500000,1000000);
         return PricingPreview::decimal($total);
     }
     public static function save(PDO $pdo,int $userId,array $rule): void {
