@@ -9,6 +9,7 @@ function money(v){return '£'+Number(v||0).toFixed(2);}
   ).done(function(userResult,basketResult){
     var user=userResult[0]||{}, rows=basketResult[0]||[];
     if(!Array.isArray(rows)){error('Unable to load basket details.');return;}
+    if(rows.some(function(r){return r.PriceStatus!=='current';})){$('#resultsDiv').html('<div class="alert alert-warning">Your basket prices or availability have changed. Return to your basket, remove affected lines and search again.</div><a class="btn btn-outline-primary" href="basket.php">Back to basket</a>');return;}
     var date=new Date(), d=String(date.getFullYear())+String(date.getMonth()+1).padStart(2,'0')+String(date.getDate()).padStart(2,'0');
     var ref=String(user.username||'')+'-'+d, subtotal=0;
     var html='<div class="row g-3 align-items-stretch"><div class="col-12 col-lg-6"><section class="checkout-summary"><h4 class="mb-3">Order summary</h4>';

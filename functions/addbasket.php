@@ -11,8 +11,8 @@ if (!$offer) trade_error('Selection expired or invalid. Search again.',409);
 if ($qty===false || $qty<1 || $qty>99) trade_error('Invalid quantity.');
 $ean=$offer['ean']; $source=$offer['source']; $basket=session_id();
 try {
-    $stmt=$pdo->prepare('SELECT t.TyreDesc,t.Stock,t.UnitBuyPrice,'.\App\Services\PricingService::TRADE_UNIT_SQL.' AS UnitTrade FROM tbltyredata t JOIN tblrim r ON t.Diameter=r.rimDesc JOIN tbltyredataupdates u ON u.Supplier=t.Supplier WHERE t.EAN=? AND t.Supplier=? AND t.UnitBuyPrice>0 AND u.Active=1 AND u.TradeEnabled=1 LIMIT 1');
-    $stmt->execute([$ean,$source]); $row=$stmt->fetch(PDO::FETCH_ASSOC);
+    $snapshot=\App\Services\PricingService::snapshot($pdo,(int)portal_current()['id']);
+    $row=\App\Services\PricingService::offer($pdo,$snapshot,$ean,$source);
     $delivery=trade_delivery_estimate($pdo,$source);
     if (!$row || !$delivery || $delivery['date']!==$offer['date'] || number_format((float)$row['UnitTrade'],2,'.','')!==$offer['price']) trade_error('Price or availability changed. Search again.',409);
     $stmt=$pdo->prepare('SELECT Quantity,UnitSellPrice FROM tblbasket WHERE basket_id=? AND Supplier=? AND EAN=?');

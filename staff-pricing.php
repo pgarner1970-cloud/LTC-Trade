@@ -1,55 +1,16 @@
 <?php
-require_once __DIR__ . '/functions/portal_auth.php';
-$actor = portal_require_permission('pricing_view');
-require_once __DIR__ . '/app/Services/PricingService.php';
-header('Cache-Control: no-store, private');
-header('X-Robots-Tag: noindex, nofollow');
-header('Referrer-Policy: no-referrer');
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') { http_response_code(405); header('Allow: GET'); exit('Method not allowed.'); }
-$rows = [];
-$error = false;
-try {
-    $rows = \App\Services\PricingService::rimMarkups(\App\Db\Db::pdo());
-} catch (Throwable $e) {
-    $error = true;
-    http_response_code(503);
-    error_log('LTC pricing configuration unavailable: ' . get_class($e));
-}
-function pricing_h($value): string { return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
-function pricing_money($value): string {
-    return $value === null || $value === '' || !is_numeric($value) ? 'Not set' : '£' . number_format((float)$value, 2, '.', ',');
-}
-function pricing_warnings(array $row): array {
-    $warnings = [];
-    if ($row['rimDesc'] === null || trim((string)$row['rimDesc']) === '') $warnings[] = 'Missing rim size';
-    if ((int)$row['RimMatches'] > 1) $warnings[] = 'Duplicate rim size';
-    foreach (['rimMarkupTrade'=>'Trade', 'rimMarkupMailOrder'=>'Mail order'] as $key=>$label) {
-        if ($row[$key] === null || $row[$key] === '' || !is_numeric($row[$key])) $warnings[] = $label . ' markup not set';
-        elseif ((float)$row[$key] < 0) $warnings[] = $label . ' markup negative';
-    }
-    return $warnings;
-}
-$flagged = count(array_filter($rows, static function ($row) { return (bool)pricing_warnings($row); }));
+require_once __DIR__.'/functions/trade_pricing_staff.php';
+use App\Services\PricingService as Pricing;
+use App\Services\TradePricingRules as Rules;
+use App\Services\TradePricingAdmin as Admin;
+use App\Services\PricingPreview as Preview;
+$actor=tp_guard();if(($_SERVER['REQUEST_METHOD']??'GET')!=='GET'){http_response_code(405);exit('Method not allowed.');}
+$pdo=\App\Db\Db::pdo();$rows=[];$error='';try{$rows=Rules::readRules($pdo);Rules::activeRules($rows);}catch(Throwable $e){$error='Independent Trade rules are unavailable or invalid. Check the migration before enabling the engine.';http_response_code(503);error_log('LTC Trade pricing configuration failed: '.get_class($e));}
+$active=Pricing::rulesEnabled();$edit=Admin::mayEdit($actor);
+tp_head('Trade pricing','Independent pricing rules · All prices exclude VAT');tp_messages($error);
 ?>
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LTC Portal – Pricing configuration</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="css/staff-dashboard.css?v=20261128-2a"></head>
-<body class="staff-body">
-<?php include __DIR__ . '/functions/menu.php'; ?>
-<main class="staff-main">
-<header class="staff-heading"><div><p class="staff-eyebrow">LTC STAFF PORTAL</p><h1>Pricing configuration</h1><p>Existing rim-based markups · Review and simulation</p></div><div class="d-flex flex-wrap gap-2"><a class="btn btn-primary" href="staff-pricing-preview.php">Pricing rule preview</a><a class="btn btn-outline-primary" href="staff-pricing.php">Refresh</a></div></header>
-<section class="staff-panel mb-3"><h2>Current Trade pricing</h2><p>Unit selling price excluding VAT = supplier unit buy price + Trade markup for the rim size, rounded to two decimal places in the database.</p><p class="mb-0">Search, add to basket and checkout use the same calculation. The existing <code>tblrim</code> table remains the source of the markups. Existing prices are unchanged by this update. Use the rule preview to compare proposed methods without affecting live prices.</p></section>
-<section class="staff-panel"><h2>Existing rim markup records</h2>
-<p>The example column assumes a £50.00 unit buy price (ex VAT). It is illustrative only, not a live tyre quotation. The mail order column displays the existing stored markup; the legacy retail selling-price formula has not been verified.</p>
-<?php if ($error): ?><p class="staff-error" role="alert">Pricing configuration could not be loaded. Please try again.</p>
-<?php elseif (!$rows): ?><p role="alert">No rim markup records found. Check the existing database configuration.</p>
-<?php else: ?>
-<p><?= count($rows) ?> records · <?= $flagged ?> records flagged for review. A flag does not change the current pricing rules.</p>
-<div class="staff-table-scroll" tabindex="0" aria-label="Existing rim markups"><table style="min-width:750px"><thead><tr><th scope="col">Reference</th><th scope="col">Rim size</th><th scope="col">Type</th><th scope="col" class="num">Trade markup</th><th scope="col" class="num">Mail order markup</th><th scope="col" class="num">Example Trade ex VAT</th><th scope="col">Review</th><?php if ($actor['role_code']==='system_admin'): ?><th scope="col">Maintenance</th><?php endif; ?></tr></thead><tbody>
-<?php foreach ($rows as $row): $warnings = pricing_warnings($row); ?>
-<tr><td><?= pricing_h($row['rimRef']) ?></td><th scope="row"><?= pricing_h($row['rimDesc'] ?? 'Not set') ?></th><td><?= pricing_h($row['rimType'] ?? 'Not set') ?></td><td class="num"><?= pricing_h(pricing_money($row['rimMarkupTrade'])) ?></td><td class="num"><?= pricing_h(pricing_money($row['rimMarkupMailOrder'])) ?></td><td class="num"><?= pricing_h(pricing_money($row['ExampleTrade'])) ?></td><td><?php if ($warnings): ?><span class="staff-error"><?= pricing_h(implode('; ', $warnings)) ?></span><?php else: ?><span class="staff-muted">—</span><?php endif; ?></td><?php if ($actor['role_code']==='system_admin'): ?><td><a class="btn btn-sm btn-outline-primary" href="staff-pricing-edit.php?id=<?= pricing_h($row['rimRef']) ?>">Review / edit</a></td><?php endif; ?></tr>
-<?php endforeach; ?></tbody></table></div>
-<?php endif; ?></section>
-<section class="staff-panel staff-transition"><h2>Next steps</h2><p>Rule previews do not affect live prices. Live maintenance is disabled by default, restricted to System Administrators and requires explicit approval. Legacy retail pricing remains unverified; the original Admin application still shares this table.</p></section>
-</main></body></html>
+<section class="staff-panel tp-panel"><h2>Trade engine status</h2><p><strong><?= $active?'Independent rules enabled':'Legacy read-only calculation (rollback mode)' ?></strong> · <?= $edit?'Editing enabled for your account':'Read-only for your account' ?></p><p>These rules are used by Trade search, basket and checkout when the independent engine is enabled. The original Admin site, external API and shared <code>tblrim</code> values are untouched. The legacy markup editor has been retired.</p><div class="tp-actions"><?php if($edit&&!$error):?><a class="btn btn-primary" href="staff-trade-pricing-rule.php">Create rule</a><?php endif;?><a class="btn btn-outline-primary" href="staff-trade-pricing-test.php">Test matching rules</a><a class="btn btn-outline-primary" href="staff-trade-pricing-level.php">Account pricing levels</a><a class="btn btn-outline-secondary" href="staff-pricing-preview.php">Markup calculator</a><a class="btn btn-outline-secondary" href="staff-pricing-legacy.php">Legacy rim reference (read-only)</a></div></section>
+<section class="staff-panel tp-panel"><h2>Rule priority</h2><p>Highest enabled priority wins. All specified conditions must match. Exactly one rule applies; markups never stack. Priority 0 is the protected default. For example, give a manufacturer override a higher priority than a rim rule. A tier condition only matches a known, unambiguous classification in the existing manufacturer data.</p><p>Rules can be disabled instead of deleted. Quantity-dependent pricing is not yet enabled.</p>
+<?php if(!$error):?><p><?=count($rows)?> rules · <?=count(array_filter($rows,static fn($r)=>(int)$r['enabled']===1))?> enabled</p><div class="staff-table-scroll"><table style="min-width:930px"><thead><tr><th>Priority</th><th>Rule name</th><th>Conditions</th><th>Markup method</th><th>Markup</th><th class="num">£50 example ex VAT</th><th>Status</th><th></th></tr></thead><tbody>
+<?php foreach($rows as $raw):$r=Rules::normalize($raw);$sample=Preview::calculate(5000,$r['method'],$r['fixed_pence'],$r['percent_bps'],$r['minimum_pence']);?><tr><td><?=tp_h($r['priority'])?></td><th scope="row"><?=tp_h($r['name'])?></th><td><?=tp_h(tp_conditions($r))?></td><td><?=tp_h(ucfirst($r['method']))?></td><td><?=tp_h(tp_summary($r))?></td><td class="num"><?=tp_h(Preview::money($sample['sell']))?></td><td><?= $r['enabled']?'Enabled':'Disabled' ?></td><td><a class="btn btn-sm btn-outline-primary" href="staff-trade-pricing-rule.php?id=<?=tp_h($raw['id'])?>"><?= $edit?'Review / edit':'Review' ?></a></td></tr><?php endforeach;?></tbody></table></div><?php endif;?></section>
+<?php tp_end();

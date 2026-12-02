@@ -40,9 +40,9 @@ try {
   }
 
   // Verify selected stock and the displayed price; never silently increase a price.
-  $check=$pdo->prepare('SELECT t.Stock,t.UnitBuyPrice,'.\App\Services\PricingService::TRADE_UNIT_SQL.' AS UnitTrade FROM tbltyredata t JOIN tblrim r ON t.Diameter=r.rimDesc JOIN tbltyredataupdates u ON u.Supplier=t.Supplier WHERE t.EAN=? AND t.Supplier=? AND u.Active=1 AND u.TradeEnabled=1 AND t.UnitBuyPrice>0 LIMIT 1');
+  $snapshot=\App\Services\PricingService::snapshot($pdo,(int)portal_current()['id']);
   foreach ($lines as &$ln) {
-    $check->execute([$ln['EAN'],$ln['Supplier']]); $current=$check->fetch(PDO::FETCH_ASSOC);
+    $current=\App\Services\PricingService::offer($pdo,$snapshot,(string)$ln['EAN'],(string)$ln['Supplier']);
     if (!$current || (int)$ln['Quantity']<1 || (int)$ln['Quantity']>(int)$current['Stock'] || !trade_delivery_estimate($pdo,(string)$ln['Supplier']) || number_format((float)$current['UnitTrade'],2,'.','')!==number_format((float)$ln['UnitSellPrice'],2,'.','')) {
       $pdo->rollBack(); trade_error('Basket price or availability changed. Return to your basket and search again.',409);
     }

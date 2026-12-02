@@ -22,15 +22,17 @@ foreach (['f','wg'] as $key) {
     if ($values[$key] !== '' && $values[$key] !== 'ALL' && !preg_match('/\A[A-G]{1,7}\z/D', $values[$key])) trade_json(['error'=>'Invalid label filter.'],400);
 }
 try {
+    $snapshot=\App\Services\PricingService::snapshot($pdo,(int)portal_current()['id']);
     $sql = 'SELECT t.EAN,t.Supplier,t.Manufacturer,t.TyreDesc,t.LTCClass,t.Speed,t.RollingRes,t.WetGrip,t.NoisePerf,
-                   '.\App\Services\PricingService::TRADE_UNIT_SQL.' AS UnitTrade
-            FROM tbltyredata t JOIN tblrim r ON t.Diameter = r.rimDesc
+                   '.\App\Services\PricingService::selectPrice($snapshot).'
+            FROM tbltyredata t'.\App\Services\PricingService::rimJoin($snapshot).'
             JOIN tbltyredataupdates u ON u.Supplier = t.Supplier
             WHERE '.implode(' AND ',$conditions).'
-            ORDER BY t.EAN, UnitTrade ASC, t.Supplier ASC LIMIT 10001';
+            ORDER BY t.EAN, '.($snapshot===null?'UnitTrade':'t.UnitBuyPrice').' ASC, t.Supplier ASC LIMIT 10001';
     $stmt = $pdo->prepare($sql); $stmt->execute($args);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
     if (count($rows)>10000) trade_json(['error'=>'Too many matches. Narrow your search.'],400);
+    $rows=\App\Services\PricingService::priceRows($snapshot,$rows);
     $out=[]; $seen=[]; $deliveries=[];
     $now = new DateTimeImmutable('now',new DateTimeZone('Europe/London'));
     trade_prune_tokens('offer', 2000);
