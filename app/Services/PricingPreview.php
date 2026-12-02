@@ -22,12 +22,16 @@ final class PricingPreview
         if ($cost < 0 || $cost > 100000000 || $fixed < 0 || $fixed > 100000000 || $percent < 0 || $percent > 100000 || $minimum < 0 || $minimum > 100000000) throw new InvalidArgumentException('Invalid preview values.');
         // Percentage is markup on buy cost, not margin. Round half-up to whole pence.
         $percentage = intdiv($cost * $percent + 5000, 10000);
-        $markup = match ($method) {
-            'fixed' => $fixed,
-            'percentage' => $percentage,
-            'combined' => $fixed + $percentage,
-            default => throw new InvalidArgumentException('Choose a valid markup method.'),
-        };
+        // Keep strict method matching while supporting PHP 7.4.
+        if ($method === 'fixed') {
+            $markup = $fixed;
+        } elseif ($method === 'percentage') {
+            $markup = $percentage;
+        } elseif ($method === 'combined') {
+            $markup = $fixed + $percentage;
+        } else {
+            throw new InvalidArgumentException('Choose a valid markup method.');
+        }
         $markup = max($markup, $minimum);
         return ['markup'=>$markup, 'sell'=>$cost+$markup];
     }
