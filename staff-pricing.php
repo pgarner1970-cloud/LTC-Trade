@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/functions/portal_auth.php';
-portal_require_permission('pricing_view');
+$actor = portal_require_permission('pricing_view');
 require_once __DIR__ . '/app/Services/PricingService.php';
 header('Cache-Control: no-store, private');
 header('X-Robots-Tag: noindex, nofollow');
@@ -38,18 +38,18 @@ $flagged = count(array_filter($rows, static function ($row) { return (bool)prici
 <body class="staff-body">
 <?php include __DIR__ . '/functions/menu.php'; ?>
 <main class="staff-main">
-<header class="staff-heading"><div><p class="staff-eyebrow">LTC STAFF PORTAL</p><h1>Pricing configuration</h1><p>Existing rim-based markups · Read-only review</p></div><a class="btn btn-outline-primary" href="staff-pricing.php">Refresh</a></header>
-<section class="staff-panel mb-3"><h2>Current Trade pricing</h2><p>Unit selling price excluding VAT = supplier unit buy price + Trade markup for the rim size, rounded to two decimal places in the database.</p><p class="mb-0">Search, add to basket and checkout use the same calculation. The existing <code>tblrim</code> table remains the source of the markups. No prices can be changed from this page.</p></section>
+<header class="staff-heading"><div><p class="staff-eyebrow">LTC STAFF PORTAL</p><h1>Pricing configuration</h1><p>Existing rim-based markups · Review and simulation</p></div><div class="d-flex flex-wrap gap-2"><a class="btn btn-primary" href="staff-pricing-preview.php">Pricing rule preview</a><a class="btn btn-outline-primary" href="staff-pricing.php">Refresh</a></div></header>
+<section class="staff-panel mb-3"><h2>Current Trade pricing</h2><p>Unit selling price excluding VAT = supplier unit buy price + Trade markup for the rim size, rounded to two decimal places in the database.</p><p class="mb-0">Search, add to basket and checkout use the same calculation. The existing <code>tblrim</code> table remains the source of the markups. Existing prices are unchanged by this update. Use the rule preview to compare proposed methods without affecting live prices.</p></section>
 <section class="staff-panel"><h2>Existing rim markup records</h2>
 <p>The example column assumes a £50.00 unit buy price (ex VAT). It is illustrative only, not a live tyre quotation. The mail order column displays the existing stored markup; the legacy retail selling-price formula has not been verified.</p>
 <?php if ($error): ?><p class="staff-error" role="alert">Pricing configuration could not be loaded. Please try again.</p>
 <?php elseif (!$rows): ?><p role="alert">No rim markup records found. Check the existing database configuration.</p>
 <?php else: ?>
 <p><?= count($rows) ?> records · <?= $flagged ?> records flagged for review. A flag does not change the current pricing rules.</p>
-<div class="staff-table-scroll" tabindex="0" aria-label="Existing rim markups"><table style="min-width:750px"><thead><tr><th scope="col">Reference</th><th scope="col">Rim size</th><th scope="col">Type</th><th scope="col" class="num">Trade markup</th><th scope="col" class="num">Mail order markup</th><th scope="col" class="num">Example Trade ex VAT</th><th scope="col">Review</th></tr></thead><tbody>
+<div class="staff-table-scroll" tabindex="0" aria-label="Existing rim markups"><table style="min-width:750px"><thead><tr><th scope="col">Reference</th><th scope="col">Rim size</th><th scope="col">Type</th><th scope="col" class="num">Trade markup</th><th scope="col" class="num">Mail order markup</th><th scope="col" class="num">Example Trade ex VAT</th><th scope="col">Review</th><?php if ($actor['role_code']==='system_admin'): ?><th scope="col">Maintenance</th><?php endif; ?></tr></thead><tbody>
 <?php foreach ($rows as $row): $warnings = pricing_warnings($row); ?>
-<tr><td><?= pricing_h($row['rimRef']) ?></td><th scope="row"><?= pricing_h($row['rimDesc'] ?? 'Not set') ?></th><td><?= pricing_h($row['rimType'] ?? 'Not set') ?></td><td class="num"><?= pricing_h(pricing_money($row['rimMarkupTrade'])) ?></td><td class="num"><?= pricing_h(pricing_money($row['rimMarkupMailOrder'])) ?></td><td class="num"><?= pricing_h(pricing_money($row['ExampleTrade'])) ?></td><td><?php if ($warnings): ?><span class="staff-error"><?= pricing_h(implode('; ', $warnings)) ?></span><?php else: ?><span class="staff-muted">—</span><?php endif; ?></td></tr>
+<tr><td><?= pricing_h($row['rimRef']) ?></td><th scope="row"><?= pricing_h($row['rimDesc'] ?? 'Not set') ?></th><td><?= pricing_h($row['rimType'] ?? 'Not set') ?></td><td class="num"><?= pricing_h(pricing_money($row['rimMarkupTrade'])) ?></td><td class="num"><?= pricing_h(pricing_money($row['rimMarkupMailOrder'])) ?></td><td class="num"><?= pricing_h(pricing_money($row['ExampleTrade'])) ?></td><td><?php if ($warnings): ?><span class="staff-error"><?= pricing_h(implode('; ', $warnings)) ?></span><?php else: ?><span class="staff-muted">—</span><?php endif; ?></td><?php if ($actor['role_code']==='system_admin'): ?><td><a class="btn btn-sm btn-outline-primary" href="staff-pricing-edit.php?id=<?= pricing_h($row['rimRef']) ?>">Review / edit</a></td><?php endif; ?></tr>
 <?php endforeach; ?></tbody></table></div>
 <?php endif; ?></section>
-<section class="staff-panel staff-transition"><h2>Next steps</h2><p>Verify the live markup table and legacy retail pricing before introducing authorised editing or additional pricing rules. Existing Admin maintenance remains available during the transition. Changes made there still affect this shared configuration.</p></section>
+<section class="staff-panel staff-transition"><h2>Next steps</h2><p>Rule previews do not affect live prices. Live maintenance is disabled by default, restricted to System Administrators and requires explicit approval. Legacy retail pricing remains unverified; the original Admin application still shares this table.</p></section>
 </main></body></html>

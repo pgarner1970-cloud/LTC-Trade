@@ -76,7 +76,7 @@ $ltcLinks = $ltcStaff ? [
     ['my-account.php', 'My Account', ['my-account.php','two-factor.php']],
     ['logout.php', 'Logout', []],
 ];
-if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'pricing_view')) array_splice($ltcLinks, 1, 0, [['staff-pricing.php','Pricing',['staff-pricing.php']]]);
+if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'pricing_view')) array_splice($ltcLinks, 1, 0, [['staff-pricing.php','Pricing',['staff-pricing.php','staff-pricing-preview.php','staff-pricing-edit.php']]]);
 if ($ltcCanListUsers) array_splice($ltcLinks, 1, 0, [['staff-users.php','User Administration',['staff-users.php','staff-user-edit.php']]]);
 ?>
 <nav class="ltc-nav" aria-label="Portal navigation">
