@@ -2,6 +2,7 @@
 require_once __DIR__ . '/trade_guard.php';
 trade_require();
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/../app/Services/PricingService.php';
 require_once __DIR__ . '/deliveryfunctions.php';
 require_once __DIR__ . '/trade_tokens.php';
 
@@ -22,7 +23,7 @@ foreach (['f','wg'] as $key) {
 }
 try {
     $sql = 'SELECT t.EAN,t.Supplier,t.Manufacturer,t.TyreDesc,t.LTCClass,t.Speed,t.RollingRes,t.WetGrip,t.NoisePerf,
-                   ROUND(t.UnitBuyPrice + r.rimMarkupTrade, 2) AS UnitTrade
+                   '.\App\Services\PricingService::TRADE_UNIT_SQL.' AS UnitTrade
             FROM tbltyredata t JOIN tblrim r ON t.Diameter = r.rimDesc
             JOIN tbltyredataupdates u ON u.Supplier = t.Supplier
             WHERE '.implode(' AND ',$conditions).'

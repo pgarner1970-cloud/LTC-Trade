@@ -12,8 +12,8 @@ function portal_account_active(array $user): bool {
 }
 function portal_can(string $role, string $permission): bool {
     $permissions = [
-        'system_admin'=>['staff_dashboard','users_all','users_trade'],
-        'ltc_manager'=>['staff_dashboard','users_trade'],
+        'system_admin'=>['staff_dashboard','users_all','users_trade','pricing_view'],
+        'ltc_manager'=>['staff_dashboard','users_trade','pricing_view'],
         'ltc_staff'=>['staff_dashboard'],
         'trade_customer'=>['trade']
     ];
