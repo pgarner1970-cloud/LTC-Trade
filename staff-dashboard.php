@@ -29,7 +29,7 @@ $qty = array_sum(array_map(static function ($row) { return (int)$row['Qty']; }, 
 <body class="staff-body">
 <?php include __DIR__ . '/functions/menu.php'; ?>
 <main class="staff-main">
-  <header class="staff-heading"><div><p class="staff-eyebrow">LTC STAFF PORTAL</p><h1>Dashboard</h1><p>Signed in as <?= staff_h($_SESSION['username']) ?> · <?= staff_h(portal_role_label($_SESSION['portal_role_code'] ?? '')) ?></p></div><div class="d-flex gap-2 flex-wrap"><a href="smart-search.php" class="btn btn-primary">Smart Search</a><a href="staff-dashboard.php" class="btn btn-outline-primary">Refresh dashboard</a></div></header>
+  <header class="staff-heading"><div><p class="staff-eyebrow">LTC STAFF PORTAL</p><h1>Dashboard</h1><p>Signed in as <?= staff_h($_SESSION['username']) ?> · <?= staff_h(portal_role_label($_SESSION['portal_role_code'] ?? '')) ?></p></div><div class="d-flex gap-2 flex-wrap"><a href="smart-search.php" class="btn btn-primary">Smart Search</a><a href="staff-orders.php" class="btn btn-outline-primary">Orders</a><a href="staff-dashboard.php" class="btn btn-outline-primary">Refresh dashboard</a></div></header>
   <section class="staff-metrics" aria-label="Dashboard summary">
     <div><span>Supplier feeds</span><strong><?= $feedError ? '—' : count($feeds) ?></strong></div>
     <div><span>Open purchasing lines</span><strong><?= $orderError ? '—' : count($orders) ?></strong></div>
@@ -51,5 +51,5 @@ $qty = array_sum(array_map(static function ($row) { return (int)$row['Qty']; }, 
       </tbody></table></div><?php endif; ?>
     </section>
   </div>
-  <section class="staff-panel staff-transition"><h2>Existing staff tools</h2><p>Staff tyre search is now available in this portal. Continue using the existing Admin application for live retail selling prices and operational order processing during the transition.</p><a class="btn btn-outline-primary" href="https://admin.tyres4sale.com/">Open existing Admin site</a></section>
+  <section class="staff-panel staff-transition"><h2>Existing staff tools</h2><p>Staff tyre search and Trade order processing are now available in this portal. The existing Admin application remains available during the transition.</p><a class="btn btn-outline-primary" href="https://admin.tyres4sale.com/">Open existing Admin site</a></section>
 </main></body></html>
