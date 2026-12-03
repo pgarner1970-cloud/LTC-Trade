@@ -81,6 +81,7 @@ $ltcLinks = $ltcStaff ? [
 ];
 if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'pricing_view')) array_splice($ltcLinks, 2, 0, [['staff-pricing.php','Pricing',['staff-pricing.php','staff-pricing-preview.php','staff-pricing-edit.php','staff-pricing-legacy.php','staff-trade-pricing-rule.php','staff-trade-pricing-level.php','staff-trade-pricing-test.php']]]);
 if ($ltcCanListUsers) array_splice($ltcLinks, 2, 0, [['staff-users.php','User Administration',['staff-users.php','staff-user-edit.php']]]);
+if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'suppliers_manage')) array_splice($ltcLinks, 4, 0, [['staff-suppliers.php','Suppliers',['staff-suppliers.php']]]);
 ?>
 <nav class="ltc-nav" aria-label="Portal navigation">
   <div class="ltc-nav-inner">
