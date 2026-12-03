@@ -8,9 +8,8 @@ function displayCounter() {
     require_once __DIR__ . '/db.php';
 
     try {
-        $stmt = $pdo->prepare("SELECT COALESCE(SUM(Quantity), 0) AS counter FROM tblbasket WHERE basket_id = ?");
-        $stmt->execute([session_id()]);
-        $counter = (int)$stmt->fetchColumn();
+        require_once __DIR__.'/accountbasket.php';
+        $counter = basket_count($pdo);
     } catch (Throwable $e) {
         $counter = 0;
     }

@@ -18,13 +18,15 @@ function orderemail($orderId, $toEmail = null) {
   $hdr = $stmt->fetch();
   if (!$hdr) return false;
 
-  $stmt2 = $pdo->prepare("SELECT EAN, TyreDesc, Quantity, UnitSellPrice,
-                                 (COALESCE(Quantity,0) * COALESCE(UnitSellPrice,0)) AS line_total
-                          FROM tblOrderLines
-                          WHERE order_id = :id
-                          ORDER BY EAN");
+  $stmt2 = $pdo->prepare("SELECT l.EAN, l.TyreDesc, l.Quantity, l.UnitSellPrice, d.delivery_date,
+                                 (COALESCE(l.Quantity,0) * COALESCE(l.UnitSellPrice,0)) AS line_total
+                          FROM tblOrderLines l LEFT JOIN tblportalorderdelivery d ON d.order_id=l.order_id AND BINARY d.Supplier=BINARY l.Supplier AND BINARY d.EAN=BINARY l.EAN
+                          WHERE l.order_id = :id
+                          ORDER BY l.EAN");
   $stmt2->execute([':id' => (int)$orderId]);
   $lines = $stmt2->fetchAll();
+  $receipt=$pdo->prepare("SELECT subtotal_pence,vat_pence FROM tblportalcheckoutreceipt WHERE order_id=?");
+  $receipt->execute([(int)$orderId]); $totals=$receipt->fetch(PDO::FETCH_ASSOC);
 
   $subject = "Order " . (int)$hdr['order_id'] . " - " . preg_replace('/[\r\n]+/', ' ', (string)$hdr['order_ref']);
   $orderUser = (string)$hdr['order_user'];
@@ -54,7 +56,7 @@ function orderemail($orderId, $toEmail = null) {
 
   $html .= "<br><table cellspacing='2' cellpadding='6' border='0' style='border-collapse:collapse; width:100%'>";
   $html .= "<thead><tr style='background:#f2f2f2;font-weight:bold;'>
-              <td>EAN</td><td>Description</td><td>Unit Price</td><td>Qty</td><td>Line Value</td>
+              <td>EAN</td><td>Description</td><td>Unit Price ex VAT</td><td>Qty</td><td>Line Value ex VAT</td><td>Estimated delivery</td>
             </tr></thead><tbody>";
 
   foreach ($lines as $ln) {
@@ -66,10 +68,16 @@ function orderemail($orderId, $toEmail = null) {
                 <td>{$ln['UnitSellPrice']}</td>
                 <td>{$ln['Quantity']}</td>
                 <td>{$ln['line_total']}</td>
+                <td>{$ln['delivery_date']}</td>
               </tr>";
   }
   $html .= "</tbody></table>";
 
+  if ($totals) {
+    $sub=(int)$totals['subtotal_pence'];$vat=(int)$totals['vat_pence'];
+    $html .= '<p>Subtotal (ex VAT): £'.number_format($sub/100,2).'<br>VAT (20%): £'.number_format($vat/100,2).'<br><strong>Total (inc VAT): £'.number_format(($sub+$vat)/100,2).'</strong></p>';
+  }
+  $html .= '<p>Delivery dates are estimates at the time of ordering.</p>';
   $to = $toEmail ?: ''; 
   if (!$to) {
     // fallback: try to email the trade user from tblusers.email

@@ -1,135 +1,45 @@
 <?php
-require_once __DIR__ . '/trade_guard.php';
-trade_mutation();
-require_once __DIR__ . '/db.php';
-require_once __DIR__ . '/../app/Services/PricingService.php';
-require_once __DIR__ . '/deliveryfunctions.php';
-require_once __DIR__ . '/trade_tokens.php';
-$review=trade_resolve_token('checkout_review',$_POST['checkout_token']??null);
-if(!$review || ($_POST['delivery_agree']??'')!=='1')trade_error('Delivery review expired or not accepted. Reload checkout and review delivery dates.',409);
-header('Content-Type: text/plain; charset=utf-8');
-$username = (string)$_SESSION['username'];
-$stmt=$pdo->prepare("SELECT email FROM tblusers WHERE username=? AND usertype='T' LIMIT 1");
-$stmt->execute([$username]);
-$email=(string)$stmt->fetchColumn();
-if (!filter_var($email,FILTER_VALIDATE_EMAIL)) trade_error('Registered email unavailable.',409);
-$orderName = trim((string)($_POST['order_name'] ?? ''));
-$orderRef = trim((string)($_POST['order_ref'] ?? ''));
-$notes = trim((string)($_POST['notes'] ?? ''));
-
-if ($orderName === '' || $orderRef === '' || strlen($orderName)>150 || strlen($orderRef)>150 || empty($_POST['agree'])) {
-  http_response_code(400);
-  echo "Missing order details.";
-  exit;
-}
-
-
-try {
-  $pdo->beginTransaction();
-
-  $basketId = session_id();
-
-  // Pull basket lines
-  $stmt = $pdo->prepare("SELECT Supplier, EAN, TyreDesc, UnitBuyPrice, UnitSellPrice, Quantity
-                         FROM tblbasket WHERE basket_id = :bid FOR UPDATE");
-  $stmt->execute([':bid' => $basketId]);
-  $lines = $stmt->fetchAll();
-
-  if (!$lines || count($lines) === 0) {
-    $pdo->rollBack();
-    http_response_code(400);
-    echo "Basket is empty.";
-    exit;
-  }
-
-  // Verify selected stock and the displayed price; never silently increase a price.
-  $snapshot=\App\Services\PricingService::snapshot($pdo,(int)portal_current()['id']);
-  $actual=[]; $now=new DateTimeImmutable('now',new DateTimeZone('Europe/London'));
-  foreach ($lines as &$ln) {
-    $delivery=trade_delivery_estimate($pdo,(string)$ln['Supplier'],$now);
-    $current=\App\Services\PricingService::offer($pdo,$snapshot,(string)$ln['EAN'],(string)$ln['Supplier']);
-    if (!$current || (int)$ln['Quantity']<1 || (int)$ln['Quantity']>(int)$current['Stock'] || !$delivery || number_format((float)$current['UnitTrade'],2,'.','')!==number_format((float)$ln['UnitSellPrice'],2,'.','')) {
-      $pdo->rollBack(); trade_error('Basket price or availability changed. Return to your basket and search again.',409);
-    }
-    $ln['UnitBuyPrice']=$current['UnitBuyPrice'];
-    $actual[trade_delivery_line_key((string)$ln['EAN'],(string)$ln['Supplier'])]=trade_checkout_line($ln,$delivery);
-  }
-  unset($ln);
-  if(!trade_checkout_matches($review['lines'],$actual)){
-    $pdo->rollBack();trade_error('Basket or delivery dates changed. Reload checkout and review the current dates before ordering.',409);
-  }
-
-  // Compute totals (and enforce no zero value orders)
-  $totalQty = 0;
-  $totalVal = 0.0;
-  foreach ($lines as $ln) {
-    $q = (int)($ln['Quantity'] ?? 0);
-    $p = (float)($ln['UnitSellPrice'] ?? 0);
-    $totalQty += $q;
-    $totalVal += $q * $p;
-  }
-  if ($totalQty <= 0 || $totalVal <= 0) {
-    $pdo->rollBack();
-    http_response_code(400);
-    echo "Invalid basket total.";
-    exit;
-  }
-
-  // Create order header
-  $insHdr = $pdo->prepare("
-    INSERT INTO tblOrderHdr (order_user, order_processed, order_name, order_ref, order_notes, order_quantity, order_value)
-    VALUES (:user, 'Open', :name, :ref, :notes, :qty, :val)
-  ");
-  $insHdr->execute([
-    ':user' => $username,
-    ':name' => $orderName,
-    ':ref' => $orderRef,
-    ':notes' => $notes,
-    ':qty' => $totalQty,
-    ':val' => $totalVal,
-  ]);
-
-  $orderId = (int)$pdo->lastInsertId();
-
-  // Insert order lines
-  $insLine = $pdo->prepare("
-    INSERT INTO tblOrderLines (order_id, Supplier, EAN, TyreDesc, UnitBuyPrice, UnitSellPrice, Quantity)
-    VALUES (:oid, :supplier, :ean, :desc, :buy, :sell, :qty)
-  ");
-
-  foreach ($lines as $ln) {
-    $insLine->execute([
-      ':oid' => $orderId,
-      ':supplier' => (string)$ln['Supplier'],
-      ':ean' => (string)$ln['EAN'],
-      ':desc' => $ln['TyreDesc'],
-      ':buy' => $ln['UnitBuyPrice'],
-      ':sell' => $ln['UnitSellPrice'],
-      ':qty' => (int)($ln['Quantity'] ?? 0),
-    ]);
-  }
-
-  // Clear basket
-  $del = $pdo->prepare("DELETE FROM tblbasket WHERE basket_id = :bid");
-  $del->execute([':bid' => $basketId]);
-
-  $pdo->commit();
-
-  // Store last order id in session so index.php can show a confirmation message
-  // (displayOrderThanks() reads and clears $_SESSION['lastid']).
-  $_SESSION['lastid'] = $orderId;
-
-  unset($_SESSION['trade_tokens']['basket'],$_SESSION['trade_tokens']['checkout_review'],$_SESSION['trade_selected_dates']);
-  // A mail failure must not make a committed order appear to have failed.
-  $_SESSION['order_email_sent']=false;
-  try {
-    require_once __DIR__ . '/orderemail.php';
-    $_SESSION['order_email_sent']=orderemail($orderId,$email);
-  } catch (Throwable $mailError) { error_log('LTC Trade order email failed'); }
-
-  echo "Order placed.";
-} catch (Throwable $e) {
-  if ($pdo->inTransaction()) $pdo->rollBack();
-  http_response_code(500);
-  echo "Error: could not place order.";
-}
+require_once __DIR__.'/trade_guard.php';trade_mutation();require_once __DIR__.'/db.php';require_once __DIR__.'/accountbasket.php';require_once __DIR__.'/trade_tokens.php';require_once __DIR__.'/../app/Services/PricingService.php';
+$token=$_POST['checkout_token']??null;
+if(!is_string($token)||!preg_match('/\A[a-f0-9]{32}\z/D',$token))trade_error('Invalid checkout. Reload checkout.',409);
+$hash=hash('sha256',$token);$uid=basket_user_id();$username=portal_current()['username'];
+try{
+    basket_require_innodb($pdo,['tblOrderHdr','tblOrderLines','tblportalcheckoutreceipt','tblportalorderdelivery']);
+    $rev=basket_begin($pdo,$uid);
+    // Check durable receipt before token expiry or revision checks. Retrying a committed request never creates another order.
+    $q=$pdo->prepare('SELECT order_id FROM tblportalcheckoutreceipt WHERE token_hash=? AND user_id=?');$q->execute([$hash,$uid]);$prior=$q->fetchColumn();
+    if($prior){$pdo->commit();trade_json(['order_id'=>(int)$prior]);}
+    $review=trade_resolve_token('checkout_review',$token);
+    if(!$review||($_POST['delivery_agree']??'')!=='1'||($_POST['agree']??'')!=='on')throw new BasketConflict('Checkout expired or not accepted. Reload checkout and review your order.');
+    basket_assert_revision($review,$rev);
+    $fields=[];foreach(['order_name'=>150,'order_ref'=>150,'notes'=>250] as $name=>$limit){$v=$_POST[$name]??'';if(!is_string($v)||strlen(trim($v))>$limit||preg_match('/\x00/',$v))throw new BasketConflict('Order details are invalid or too long.',400);$fields[$name]=trim($v);}
+    if($fields['order_name']===''||$fields['order_ref']==='')throw new BasketConflict('Enter your name and order reference or PO number.',400);
+    $q=$pdo->prepare("SELECT email FROM tblusers WHERE id=? AND username=? AND usertype='T'");$q->execute([$uid,$username]);$email=(string)$q->fetchColumn();if(!filter_var($email,FILTER_VALIDATE_EMAIL))throw new BasketConflict('Registered email unavailable.');
+    $lines=basket_rows($pdo,$uid);if(!$lines)throw new BasketConflict('Basket is empty.');
+    $snapshot=\App\Services\PricingService::snapshot($pdo,$uid);$actual=[];$now=new DateTimeImmutable('now',new DateTimeZone('Europe/London'));
+    foreach($lines as &$ln){$delivery=trade_delivery_estimate($pdo,$ln['Supplier'],$now);$current=\App\Services\PricingService::offer($pdo,$snapshot,$ln['EAN'],$ln['Supplier']);
+        if(!$current||!$delivery||(int)$ln['Quantity']<1||(int)$ln['Quantity']>99||(int)$ln['Quantity']>(int)$current['Stock']||basket_pence($current['UnitTrade'])!==basket_pence($ln['UnitSellPrice']))throw new BasketConflict('Basket price or availability changed. Return to your basket and search again.');
+        $ln['UnitBuyPrice']=$current['UnitBuyPrice'];$ln['SelectedDate']=$delivery['date'];$actual[trade_delivery_line_key($ln['EAN'],$ln['Supplier'])]=trade_checkout_line($ln,$delivery);
+    }unset($ln);
+    if(!trade_checkout_matches($review['lines'],$actual))throw new BasketConflict('Basket or delivery dates changed. Reload checkout and review the current dates.');
+    $totals=basket_totals($lines);if($totals['subtotal']<=0)throw new BasketConflict('Invalid basket total.');
+    // Existing legacy order format remains unchanged. Delivery snapshots and receipt are separate.
+    $q=$pdo->prepare("INSERT INTO tblOrderHdr (order_user,order_processed,order_name,order_ref,order_notes,order_quantity,order_value) VALUES (?,'Open',?,?,?,?,?)");
+    $q->execute([$username,$fields['order_name'],$fields['order_ref'],$fields['notes'],$totals['quantity'],basket_decimal($totals['subtotal'])]);$oid=(int)$pdo->lastInsertId();if($oid<1)throw new RuntimeException('Missing order ID');
+    $q=$pdo->prepare('INSERT INTO tblOrderLines (order_id,Supplier,EAN,TyreDesc,UnitBuyPrice,UnitSellPrice,Quantity) VALUES (?,?,?,?,?,?,?)');
+    $d=$pdo->prepare('INSERT INTO tblportalorderdelivery (order_id,Supplier,EAN,delivery_date) VALUES (?,?,?,?)');
+    foreach($lines as $ln){$q->execute([$oid,$ln['Supplier'],$ln['EAN'],$ln['TyreDesc'],$ln['UnitBuyPrice'],$ln['UnitSellPrice'],$ln['Quantity']]);$d->execute([$oid,$ln['Supplier'],$ln['EAN'],$ln['SelectedDate']]);}
+    $q=$pdo->prepare('INSERT INTO tblportalcheckoutreceipt (token_hash,user_id,order_id,subtotal_pence,vat_pence) VALUES (?,?,?,?,?)');$q->execute([$hash,$uid,$oid,$totals['subtotal'],$totals['vat']]);
+    // Read back header, lines, delivery snapshots and receipt before clearing the basket.
+    $q=$pdo->prepare('SELECT order_user,order_processed,order_name,order_ref,order_notes,order_quantity,order_value FROM tblOrderHdr WHERE order_id=?');$q->execute([$oid]);$h=$q->fetch(PDO::FETCH_ASSOC);
+    if(!$h||$h['order_user']!==$username||$h['order_processed']!=='Open'||$h['order_name']!==$fields['order_name']||$h['order_ref']!==$fields['order_ref']||(string)$h['order_notes']!==$fields['notes']||(int)$h['order_quantity']!==$totals['quantity']||basket_pence($h['order_value'])!==$totals['subtotal'])throw new RuntimeException('Order header verification failed');
+    $q=$pdo->prepare('SELECT l.Supplier,l.EAN,l.TyreDesc,l.UnitBuyPrice,l.UnitSellPrice,l.Quantity,d.delivery_date AS SelectedDate FROM tblOrderLines l LEFT JOIN tblportalorderdelivery d ON d.order_id=l.order_id AND BINARY d.Supplier=BINARY l.Supplier AND BINARY d.EAN=BINARY l.EAN WHERE l.order_id=?');$q->execute([$oid]);
+    if(basket_signature($lines)!==basket_signature($q->fetchAll(PDO::FETCH_ASSOC)))throw new RuntimeException('Order line verification failed');
+    $q=$pdo->prepare('SELECT order_id,subtotal_pence,vat_pence FROM tblportalcheckoutreceipt WHERE token_hash=? AND user_id=?');$q->execute([$hash,$uid]);$r=$q->fetch(PDO::FETCH_ASSOC);if(!$r||(int)$r['order_id']!==$oid||(int)$r['subtotal_pence']!==$totals['subtotal']||(int)$r['vat_pence']!==$totals['vat'])throw new RuntimeException('Receipt verification failed');
+    $q=$pdo->prepare('DELETE FROM tblportalbasketline WHERE user_id=?');$q->execute([$uid]);if($q->rowCount()!==count($lines)||basket_rows($pdo,$uid))throw new RuntimeException('Basket clear verification failed');basket_bump($pdo,$uid);
+    $pdo->commit();
+}catch(Throwable $e){basket_fail($pdo,$e,'Could not confirm order. Check order history before retrying.');}
+// Mail is deliberately outside the transaction. Never re-send on a duplicate submission.
+unset($_SESSION['trade_tokens']['basket'],$_SESSION['trade_tokens']['checkout_review'],$_SESSION['trade_tokens']['basket_clear'],$_SESSION['trade_selected_dates']);
+try{require_once __DIR__.'/orderemail.php';$sent=orderemail($oid,$email);$q=$pdo->prepare('UPDATE tblportalcheckoutreceipt SET email_status=? WHERE token_hash=? AND user_id=?');$q->execute([$sent?'sent':'failed',$hash,$uid]);}catch(Throwable $e){error_log('LTC order confirmation email not confirmed');}
+trade_json(['order_id'=>$oid]);

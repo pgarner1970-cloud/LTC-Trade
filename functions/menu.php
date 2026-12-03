@@ -12,20 +12,8 @@ $basketTotal = 0.0;
 
 if (!$ltcStaff) try {
   require_once __DIR__ . '/db.php';
-  $stmt = $pdo->prepare("
-    SELECT
-      COALESCE(SUM(Quantity), 0) AS qty,
-      COALESCE(SUM(UnitSellPrice * Quantity), 0) AS subtotal
-    FROM tblbasket
-    WHERE basket_id = ?
-  ");
-  $stmt->execute([session_id()]);
-  $row = $stmt->fetch(PDO::FETCH_ASSOC);
-  if ($row) {
-    $basketQty = (int)$row['qty'];
-    $basketSub = (float)$row['subtotal'];
-    $basketTotal = $basketSub * 1.2; // incl VAT (20%)
-  }
+  require_once __DIR__ . '/accountbasket.php';
+  $basketQty = basket_count($pdo);
 } catch (Throwable $e) {
   // keep defaults
 }

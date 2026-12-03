@@ -26,7 +26,7 @@ $(document).ready(function () {
     html += "<td style='width:180px;'>EAN</td>";
     html += "<td>TyreDesc</td>";
     html += "<td style='width:120px;'>Quantity</td>";
-    html += "<td style='width:140px;'>Line Value</td>";
+    html += "<td style='width:140px;'>Line Value (ex VAT)</td><td>Estimated delivery</td>";
     html += "</tr></thead><tbody>";
 
     for (var i = 0; i < lines.length; i++) {
@@ -40,7 +40,7 @@ $(document).ready(function () {
       html += "<td>" + escapeHtml(ean) + "</td>";
       html += "<td>" + escapeHtml(desc) + "</td>";
       html += "<td>" + escapeHtml(qty) + "</td>";
-      html += "<td>" + formatMoney(lineTotal) + "</td>";
+      html += "<td>" + formatMoney(lineTotal) + "</td><td>" + escapeHtml(lines[i].DeliveryDate || "Not recorded") + "</td>";
       html += "</tr>";
     }
 
