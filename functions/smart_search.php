@@ -15,7 +15,8 @@ if(!in_array($view,['normal','customer'],true))trade_json(['error'=>'Invalid vie
 $customer=$view==='customer';$action=$_POST['action']??'';
 try {
     if($action==='search'&&$trade){
-        // Reuse the exact Trade selection, pricing and opaque offer service.
+        // Smart Search uses anonymous price/date choices; legacy endpoint keeps its single-offer behaviour.
+        $smartSearchRequest=true;
         $_POST['view']=$customer?'customer':'trade';
         require __DIR__.'/stock_multi_search.php';exit;
     }
@@ -34,7 +35,9 @@ try {
         $size=[];foreach(['w','p','r'] as $k){$v=$_POST[$k]??'';if(!is_string($v)||!TyreSearchService::validDimension($v)||(float)$v<=0)throw new InvalidArgumentException('Select a complete tyre size.');$size[$k]=$v;}
         $supplier=$customer?'':($_POST['supplier']??'');if(!is_string($supplier)||strlen($supplier)>120)throw new InvalidArgumentException('Invalid supplier filter.');
         $minqty=$_POST['minqty']??'1';TyreSearchService::minimumQuantity($minqty);
-        trade_json(SmartSearch::staffResults($pdo,$size,$supplier,$customer,$minqty));
+        $availability=$_POST['availability']??'all';
+        if(!in_array($availability,['all','today','tomorrow','next'],true))throw new InvalidArgumentException('Invalid delivery filter.');
+        trade_json(SmartSearch::staffResults($pdo,$size,$supplier,$customer,$minqty,$availability));
     }
     trade_json(['error'=>'Invalid search action.'],400);
 } catch(InvalidArgumentException $e){trade_json(['error'=>$e->getMessage()],400);}

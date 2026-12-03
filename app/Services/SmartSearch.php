@@ -5,6 +5,7 @@ use PDO;
 use InvalidArgumentException;
 require_once __DIR__.'/TyreSearchService.php';
 require_once __DIR__.'/CustomerPricing.php';
+require_once __DIR__.'/../../functions/deliveryfunctions.php';
 /** Read-only catalogue helpers and explicitly projected staff results. */
 final class SmartSearch {
     public static function fitments(PDO $pdo,string $prefix,bool $staff): array {
@@ -20,16 +21,28 @@ final class SmartSearch {
     public static function tierMap(array $rows): array {
         $map=[];foreach($rows as $r){$key=strtoupper(trim((string)$r['Manufacturer']));if($key==='')continue;$v=strtolower(trim((string)($r['banding']??'')));$tier=['budget'=>'Budget','mid-range'=>'Mid-Range','mid range'=>'Mid-Range','midrange'=>'Mid-Range','premium'=>'Premium'][$v]??null;if(array_key_exists($key,$map)&&$map[$key]!==$tier)$map[$key]=null;else $map[$key]=$tier;}return $map;
     }
-    public static function staffResults(PDO $pdo,array $size,string $supplier,bool $customer,string $minqty='1'): array {
+    public static function staffResults(PDO $pdo,array $size,string $supplier,bool $customer,string $minqty='1',string $availability='all'): array {
         $markup=CustomerPricing::staffMarkup($pdo,$size['r']);
         $groups=TyreSearchService::staffOffers($pdo,$size,['supplier'=>$customer?'':$supplier,'minqty'=>$minqty]);
         if(count($groups)>2000)throw new InvalidArgumentException('Too many matches. Narrow your search.');
-        return self::projectStaff($groups,$markup,$customer);
+        $now=new \DateTimeImmutable('now',new \DateTimeZone('Europe/London'));
+        $dates=[]; $eligible=[];
+        foreach($groups as $g){
+            $offers=[];
+            foreach(array_merge([$g['best']],$g['alternatives']) as $r){
+                $source=(string)$r['Supplier'];
+                if(!array_key_exists($source,$dates))$dates[$source]=\trade_delivery_estimate($pdo,$source,$now,false);
+                if(!\trade_delivery_matches($dates[$source],$availability,$now))continue;
+                $r['delivery']=$dates[$source];$offers[]=$r;
+            }
+            if($offers)$eligible[]=['best'=>array_shift($offers),'alternatives'=>$offers];
+        }
+        return self::projectStaff($eligible,$markup,$customer);
     }
     public static function projectStaff(array $groups,?string $markup,bool $customer): array {
         $out=[];foreach($groups as $g){$r=$g['best'];$row=[];foreach(['EAN','Manufacturer','TyreDesc','LTCClass','Speed','RollingRes','WetGrip','NoisePerf'] as $k)$row[$k]=(string)($r[$k]??'');
-            $row['UnitRetail']=CustomerPricing::staffQuote($r['UnitBuyPrice'],$markup);$row['DeliveryLabel']='In stock – confirm delivery';
-            if(!$customer){$row['Supplier']=(string)$r['Supplier'];$row['UnitBuyPrice']=number_format((float)$r['UnitBuyPrice'],2,'.','');$row['Alternatives']=[];foreach($g['alternatives'] as $a)$row['Alternatives'][]=['Supplier'=>(string)$a['Supplier'],'UnitBuyPrice'=>number_format((float)$a['UnitBuyPrice'],2,'.',''),'UnitRetail'=>CustomerPricing::staffQuote($a['UnitBuyPrice'],$markup)];}
+            $row['UnitRetail']=CustomerPricing::staffQuote($r['UnitBuyPrice'],$markup);$row['DeliveryDate']=$r['delivery']['date']??null;$row['DeliveryLabel']=\trade_delivery_label($r['delivery']??null);
+            if(!$customer){$row['Supplier']=(string)$r['Supplier'];$row['UnitBuyPrice']=number_format((float)$r['UnitBuyPrice'],2,'.','');$row['Alternatives']=[];foreach($g['alternatives'] as $a)$row['Alternatives'][]=['Supplier'=>(string)$a['Supplier'],'UnitBuyPrice'=>number_format((float)$a['UnitBuyPrice'],2,'.',''),'UnitRetail'=>CustomerPricing::staffQuote($a['UnitBuyPrice'],$markup),'DeliveryDate'=>$a['delivery']['date']??null,'DeliveryLabel'=>\trade_delivery_label($a['delivery']??null)];}
             $out[]=$row;
         }return $out;
     }

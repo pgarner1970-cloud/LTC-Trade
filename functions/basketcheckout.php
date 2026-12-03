@@ -4,6 +4,9 @@ trade_mutation();
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/../app/Services/PricingService.php';
 require_once __DIR__ . '/deliveryfunctions.php';
+require_once __DIR__ . '/trade_tokens.php';
+$review=trade_resolve_token('checkout_review',$_POST['checkout_token']??null);
+if(!$review || ($_POST['delivery_agree']??'')!=='1')trade_error('Delivery review expired or not accepted. Reload checkout and review delivery dates.',409);
 header('Content-Type: text/plain; charset=utf-8');
 $username = (string)$_SESSION['username'];
 $stmt=$pdo->prepare("SELECT email FROM tblusers WHERE username=? AND usertype='T' LIMIT 1");
@@ -41,14 +44,20 @@ try {
 
   // Verify selected stock and the displayed price; never silently increase a price.
   $snapshot=\App\Services\PricingService::snapshot($pdo,(int)portal_current()['id']);
+  $actual=[]; $now=new DateTimeImmutable('now',new DateTimeZone('Europe/London'));
   foreach ($lines as &$ln) {
+    $delivery=trade_delivery_estimate($pdo,(string)$ln['Supplier'],$now);
     $current=\App\Services\PricingService::offer($pdo,$snapshot,(string)$ln['EAN'],(string)$ln['Supplier']);
-    if (!$current || (int)$ln['Quantity']<1 || (int)$ln['Quantity']>(int)$current['Stock'] || !trade_delivery_estimate($pdo,(string)$ln['Supplier']) || number_format((float)$current['UnitTrade'],2,'.','')!==number_format((float)$ln['UnitSellPrice'],2,'.','')) {
+    if (!$current || (int)$ln['Quantity']<1 || (int)$ln['Quantity']>(int)$current['Stock'] || !$delivery || number_format((float)$current['UnitTrade'],2,'.','')!==number_format((float)$ln['UnitSellPrice'],2,'.','')) {
       $pdo->rollBack(); trade_error('Basket price or availability changed. Return to your basket and search again.',409);
     }
     $ln['UnitBuyPrice']=$current['UnitBuyPrice'];
+    $actual[trade_delivery_line_key((string)$ln['EAN'],(string)$ln['Supplier'])]=trade_checkout_line($ln,$delivery);
   }
   unset($ln);
+  if(!trade_checkout_matches($review['lines'],$actual)){
+    $pdo->rollBack();trade_error('Basket or delivery dates changed. Reload checkout and review the current dates before ordering.',409);
+  }
 
   // Compute totals (and enforce no zero value orders)
   $totalQty = 0;
@@ -110,7 +119,7 @@ try {
   // (displayOrderThanks() reads and clears $_SESSION['lastid']).
   $_SESSION['lastid'] = $orderId;
 
-  unset($_SESSION['trade_tokens']['basket']);
+  unset($_SESSION['trade_tokens']['basket'],$_SESSION['trade_tokens']['checkout_review'],$_SESSION['trade_selected_dates']);
   // A mail failure must not make a committed order appear to have failed.
   $_SESSION['order_email_sent']=false;
   try {

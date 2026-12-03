@@ -22,7 +22,7 @@ trade_require(true);
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/toastr.min.js"></script>
-    <script src="js/checkout.js?v=20261202-pricing2d3"></script>
+    <script src="js/checkout.js?v=20261203-delivery1"></script>
 <style>
 .checkout-summary,.checkout-details{border:1px solid #dee5ed;border-radius:.7rem;padding:1rem;background:#fff;height:100%}
 .checkout-item{padding:.75rem 0;border-bottom:1px solid #e6eaf0}

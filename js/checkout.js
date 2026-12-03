@@ -10,20 +10,23 @@ function money(v){return '£'+Number(v||0).toFixed(2);}
     var user=userResult[0]||{}, rows=basketResult[0]||[];
     if(!Array.isArray(rows)){error('Unable to load basket details.');return;}
     if(rows.some(function(r){return r.PriceStatus!=='current';})){$('#resultsDiv').html('<div class="alert alert-warning">Your basket prices or availability have changed. Return to your basket, remove affected lines and search again.</div><a class="btn btn-outline-primary" href="basket.php">Back to basket</a>');return;}
+    var review=rows.length?rows[0].CheckoutToken:'';
+    if(rows.length&&!review){error('Delivery review unavailable. Reload checkout.');return;}
     var date=new Date(), d=String(date.getFullYear())+String(date.getMonth()+1).padStart(2,'0')+String(date.getDate()).padStart(2,'0');
     var ref=String(user.username||'')+'-'+d, subtotal=0;
     var html='<div class="row g-3 align-items-stretch"><div class="col-12 col-lg-6"><section class="checkout-summary"><h4 class="mb-3">Order summary</h4>';
     rows.forEach(function(r){
       var price=Number(r.UnitSellPrice), qty=Number(r.Quantity);
       subtotal+=price*qty;
-      html+='<div class="checkout-item"><div class="fw-bold">'+esc(r.Manufacturer||'Tyre')+'</div><div>'+esc(r.TyreDesc)+'</div><div class="d-flex justify-content-between gap-2 mt-2"><span>'+qty+' × '+money(price)+' ex VAT</span><strong class="checkout-price">'+money(qty*price)+'</strong></div></div>';
+      html+='<div class="checkout-item"><div class="fw-bold">'+esc(r.Manufacturer||'Tyre')+'</div><div>'+esc(r.TyreDesc)+'</div><div class="small mt-1">Estimated delivery: '+esc(r.DeliveryLabel||'Unavailable')+'</div>'+(r.DeliveryChanged?'<div class="small text-warning">Delivery date changed since selection.</div>':'')+'<div class="d-flex justify-content-between gap-2 mt-2"><span>'+qty+' × '+money(price)+' ex VAT</span><strong class="checkout-price">'+money(qty*price)+'</strong></div></div>';
     });
     if(!rows.length) html+='<p class="text-muted">Your basket is empty.</p>';
     html+='<div class="checkout-totals"><div class="d-flex justify-content-between"><span>Subtotal (ex VAT)</span><strong>'+money(subtotal)+'</strong></div><div class="d-flex justify-content-between"><span>VAT (20%)</span><strong>'+money(subtotal*.2)+'</strong></div><div class="d-flex justify-content-between total-pay mt-2"><strong>Total (inc VAT)</strong><strong>'+money(subtotal*1.2)+'</strong></div></div><a class="btn btn-outline-primary mt-3" href="basket.php">← Back to basket</a></section></div>';
-    html+='<div class="col-12 col-lg-6"><section class="checkout-details"><h4 class="mb-3">Order details</h4><form id="checkout_form" method="post">';
+    html+='<div class="col-12 col-lg-6"><section class="checkout-details"><h4 class="mb-3">Order details</h4><form id="checkout_form" method="post"><input type="hidden" name="checkout_token" value="'+esc(review)+'">';
     html+='<div class="mb-3"><label for="order_name" class="form-label">Name</label><input class="form-control" id="order_name" name="order_name" autocomplete="name" required maxlength="150" placeholder="Enter your name"></div>';
     html+='<div class="mb-3"><label for="order_ref" class="form-label">Your reference</label><input class="form-control" id="order_ref" name="order_ref" required maxlength="150" value="'+esc(ref)+'"></div>';
     html+='<div class="mb-3"><label for="email" class="form-label">Email</label><input type="email" class="form-control" id="email" name="email" readonly autocomplete="email" value="'+esc(user.email)+'"></div>';
+    html+='<div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="delivery_agree" name="delivery_agree" value="1" required><label class="form-check-label" for="delivery_agree">I have reviewed the estimated delivery dates shown above.</label></div>';
     html+='<div class="form-check mb-4"><input class="form-check-input" type="checkbox" id="agree" name="agree" required><label class="form-check-label" for="agree">I agree to the Terms &amp; Conditions of Sale</label></div>';
     html+='<button class="btn btn-primary checkout-submit" id="submitbtn" type="submit" '+(!rows.length?'disabled':'')+'>Submit Order</button><p id="checkout-status" class="small mt-2" role="status" aria-live="polite"></p></form></section></div></div>';
     $('#resultsDiv').html(html);
@@ -47,7 +50,7 @@ function money(v){return '£'+Number(v||0).toFixed(2);}
         }
       }).fail(function(xhr){
         error(xhr.responseText||'Unable to confirm order. Check order history before trying again.');
-        $('#checkout-status').text('Submission status uncertain. Check order history before retrying.');
+        $('#checkout-status').text(xhr.status===409?'Order not placed. Reload checkout and review the current details.':'Submission status uncertain. Check order history before retrying.');
         $btn.prop('disabled',false).text('Submit Order');
       });
   });
