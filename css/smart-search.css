@@ -23,3 +23,12 @@
 @media(max-width:900px){.ss-table tbody tr.ss-preferred{background:#f0f7ff!important;border-color:#a7c6e8}.ss-table tbody tr.ss-preferred .ss-product{border-left:0;padding-left:0}.ss-minqty .ss-button{min-height:40px}}
 
 .ss-delivery-unknown{color:var(--muted)}
+
+/* Retail quote action stays within the existing price cell. */
+.ss-quote{display:flex;margin-top:5px;padding:5px 8px;font-size:11px;font-weight:600;background:#fff;width:max-content;max-width:100%}
+.ss-quote-dialog{width:min(440px,calc(100% - 24px));border:1px solid var(--line);border-radius:10px;padding:20px;color:var(--ink);box-shadow:0 10px 32px #17325330}
+.ss-quote-dialog::backdrop{background:#14283d88}
+.ss-quote-dialog textarea{display:block;width:100%;resize:vertical;border:1px solid #aabdd3;border-radius:6px;padding:10px;font:inherit;color:var(--ink);margin:8px 0 12px}
+.ss-quote-dialog textarea:focus-visible{outline:3px solid #79b4ff;outline-offset:2px}
+.ss-quote-dialog form{display:flex;justify-content:flex-end}
+@media(max-width:900px){.ss-quote{min-height:40px;font-size:13px;padding:8px 10px}}
