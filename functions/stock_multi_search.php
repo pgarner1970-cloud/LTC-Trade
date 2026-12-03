@@ -34,7 +34,15 @@ foreach (['f','wg'] as $key) {
 }
 try {
     $userId=(int)portal_current()['id'];
-    $retailRule=$customerView?\App\Services\CustomerPricing::load($pdo,$userId):null;
+    $retailRule=null;
+    if($customerView){
+        $retailRule=\App\Services\CustomerPricing::load($pdo,$userId);
+    }elseif($multiple){
+        // Normal Smart Search may quote the garage's own retail price without changing the Trade offer.
+        // An unavailable retail configuration must not prevent normal Trade searching or ordering.
+        try{$retailRule=\App\Services\CustomerPricing::load($pdo,$userId);}
+        catch(Throwable $e){error_log('LTC Trade retail quote configuration unavailable: '.get_class($e));}
+    }
     if($customerView && $retailRule===null)trade_json(['error'=>'Set your retail markup in My Account before using Customer View.'],409);
     $snapshot=\App\Services\PricingService::snapshot($pdo,$userId);
     $sql = 'SELECT t.EAN,t.Supplier,t.Manufacturer,t.TyreDesc,t.LTCClass,t.Speed,t.RollingRes,t.WetGrip,t.NoisePerf,t.Stock,
@@ -86,6 +94,13 @@ try {
         }else{
             $public['OfferId']=trade_issue_token('offer',['ean'=>$ean,'source'=>$source,'price'=>$price,'date'=>$delivery['date']],1800);
             $public['UnitTrade']=$price;
+            if($multiple){
+                $public['UnitRetail']=null;
+                if($retailRule!==null){
+                    try{$public['UnitRetail']=\App\Services\CustomerPricing::garageQuote($price,$retailRule);}
+                    catch(Throwable $e){error_log('LTC Trade retail quote unavailable: '.get_class($e));}
+                }
+            }
         }
         $out[]=$public;
     }
