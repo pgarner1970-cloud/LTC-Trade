@@ -1,0 +1,9 @@
+.ltc-order-alerts{max-width:1600px;margin:0 auto;padding:4px 16px;font:13px/1.4 system-ui,sans-serif;color:#334963}
+.ltc-alert-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.ltc-order-alerts button{font:inherit;border:1px solid #a9bdd5;background:white;color:#164b87;padding:4px 9px;border-radius:5px;cursor:pointer}
+.ltc-order-alerts button:focus-visible{outline:2px solid #0965d9;outline-offset:2px}
+.ltc-order-banner{margin:6px 0;background:#fff4d2;color:#473000;border:1px solid #ebc76c;border-left:5px solid #d18a00;border-radius:5px;padding:10px;line-height:1.7}
+.ltc-order-banner a{color:#0759bc;margin:0 8px;font-weight:600}
+.ltc-order-banner[hidden],.ltc-alert-tools button[hidden]{display:none}
+.ltc-order-counter{font-size:14px;flex-shrink:0}
+@media(max-width:355px){.ltc-order-counter{font-size:12px;padding:5px!important}.ltc-order-alerts{padding:4px 8px}}

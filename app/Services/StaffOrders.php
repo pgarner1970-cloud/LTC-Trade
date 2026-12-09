@@ -62,7 +62,7 @@ final class StaffOrders {
         $q=$pdo->prepare('SELECT actor_name,previous_status,new_status,created_at FROM tblportalorderstatusaudit WHERE order_id=? ORDER BY id DESC LIMIT 20');
         $q->execute([$id]); return $q->fetchAll(PDO::FETCH_ASSOC);
     }
-    public static function change(PDO $pdo, array $actor, int $id, string $from, string $to, string $revision): void {
+    public static function change(PDO $pdo, array $actor, int $id, string $from, string $to, string $revision): string {
         if ($id<1 || !preg_match('/\A[0-9]{1,20}\z/D',$revision) || !self::allowed($actor['role_code'] ?? '',$from,$to)) throw new InvalidArgumentException('This status change is not permitted.');
         if (!self::auditReady($pdo)) throw new RuntimeException('Order updates are unavailable.');
         $pdo->beginTransaction();
@@ -81,6 +81,7 @@ final class StaffOrders {
             $q=$pdo->prepare('SELECT order_id,actor_user_id,actor_name,previous_status,new_status FROM tblportalorderstatusaudit WHERE id=?'); $q->execute([$auditId]); $r=$q->fetch(PDO::FETCH_ASSOC);
             if (!$r || (int)$r['order_id']!==$id || (int)$r['actor_user_id']!==(int)$actor['id'] || $r['actor_name']!==$actor['username'] || $r['previous_status']!==$from || $r['new_status']!==$to) throw new RuntimeException('Audit verification failed.');
             $pdo->commit();
+            return (string)$auditId;
         } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
     }
 }

@@ -49,4 +49,6 @@ try{
 // Mail is deliberately outside the transaction. Never re-send on a duplicate submission.
 unset($_SESSION['trade_tokens']['basket'],$_SESSION['trade_tokens']['checkout_review'],$_SESSION['trade_tokens']['basket_clear'],$_SESSION['trade_selected_dates']);
 try{require_once __DIR__.'/orderemail.php';$sent=orderemail($oid,$email);$q=$pdo->prepare('UPDATE tblportalcheckoutreceipt SET email_status=? WHERE token_hash=? AND user_id=?');$q->execute([$sent?'sent':'failed',$hash,$uid]);}catch(Throwable $e){error_log('LTC order confirmation email not confirmed');}
+// Separate optional staff notification, never part of checkout success or receipt retries.
+try {require_once __DIR__.'/../app/Services/OrderNotifications.php';\App\Services\OrderNotifications::newOrder($pdo,$oid);}catch(Throwable $e){error_log('LTC staff alert not confirmed for order #'.$oid);}
 trade_json(['order_id'=>$oid]);

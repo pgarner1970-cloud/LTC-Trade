@@ -6,6 +6,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 $ltcStaff = in_array($_SESSION['usertype'] ?? '', ['A','U'], true);
 $ltcCanListUsers = $ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'users_trade');
+$ltcOrderAlerts = $ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'orders_manage');
 $basketQty = 0;
 $basketSub = 0.0;
 $basketTotal = 0.0;
@@ -87,6 +88,9 @@ if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'orders_manage'
         <a href="<?php echo $href; ?>"<?php echo $ltcNavCurrent($pages); ?>><?php echo $label; ?></a>
       <?php endforeach; ?>
     </div>
+    <?php if ($ltcOrderAlerts): ?>
+    <a class="ltc-basket ltc-order-counter" href="staff-orders.php?stage=Open" title="Open Trade orders" aria-label="Open Trade orders">Orders <span class="ltc-count" id="ltc-open-order-count">—</span></a>
+    <?php endif; ?>
     <?php if (!$ltcStaff): ?>
     <a class="ltc-basket" href="basket.php" aria-label="Basket, <?php echo (int)$basketQty; ?> tyres"<?php echo $ltcNavCurrent(['basket.php','checkout.php'], $ltcPage); ?>>
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
@@ -106,3 +110,12 @@ if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'orders_manage'
     </details>
   </div>
 </nav>
+
+<?php if ($ltcOrderAlerts): ?>
+<link rel="stylesheet" href="css/staff-order-alerts.css?v=20261209-t14">
+<div id="ltc-order-alerts" class="ltc-order-alerts" data-page="<?= $ltcPage==='staff-dashboard.php'?'dashboard':($ltcPage==='staff-orders.php'?'orders':'other') ?>">
+  <div class="ltc-alert-tools"><span id="ltc-order-monitor" role="status">Checking orders…</span><button type="button" id="ltc-order-sound" aria-pressed="false">Sound off</button><button type="button" id="ltc-order-desktop" hidden>Desktop alerts off</button></div>
+  <div id="ltc-order-banner" class="ltc-order-banner" hidden><strong id="ltc-order-message" role="status"></strong> <a href="staff-orders.php?stage=Open">View open orders</a> <button type="button" id="ltc-order-dismiss">Dismiss</button></div>
+</div>
+<script src="js/staff-order-alerts.js?v=20261209-t14" defer></script>
+<?php endif; ?>
