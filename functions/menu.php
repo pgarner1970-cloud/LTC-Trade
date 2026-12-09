@@ -40,6 +40,12 @@ $basketTotalText = number_format($basketTotal, 2);
 .ltc-mobile-links{position:absolute;right:0;top:calc(100% + 9px);min-width:195px;background:#fff;border:1px solid #dbe2ec;border-radius:9.6px;box-shadow:0 8px 22px rgba(0,0,0,.16);padding:6.4px;display:flex;flex-direction:column}
 .ltc-mobile-links a{color:#142b47;padding:11.2px 12.8px;border-radius:5.6px}
 .ltc-mobile-links a:hover,.ltc-mobile-links a[aria-current="page"]{background:#eaf2ff}
+@media(max-width:1450px){
+ .ltc-nav-staff .ltc-brand{margin-right:auto}
+ .ltc-nav-staff .ltc-nav-links{display:none}
+ .ltc-nav-staff .ltc-mobile-menu{display:block;order:-1}
+ .ltc-nav-staff .ltc-mobile-links{position:fixed;left:0;right:auto;top:58px;bottom:0;width:min(300px,85vw);overflow:auto;border-radius:0;box-shadow:6px 0 24px #14283d44}
+}
 @media(max-width:1200px){
  .ltc-nav-inner{min-height:56px;gap:10.4px;padding:0 12px}
  .ltc-brand{font-size:19.52px;margin-right:auto}
@@ -70,9 +76,10 @@ $ltcLinks = $ltcStaff ? [
 if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'pricing_view')) array_splice($ltcLinks, 2, 0, [['staff-pricing.php','Pricing',['staff-pricing.php','staff-pricing-preview.php','staff-pricing-edit.php','staff-pricing-legacy.php','staff-trade-pricing-rule.php','staff-trade-pricing-level.php','staff-trade-pricing-test.php']]]);
 if ($ltcCanListUsers) array_splice($ltcLinks, 2, 0, [['staff-users.php','User Administration',['staff-users.php','staff-user-edit.php']]]);
 if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'suppliers_manage')) array_splice($ltcLinks, 4, 0, [['staff-suppliers.php','Suppliers',['staff-suppliers.php']]]);
+if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'manufacturers_manage')) array_splice($ltcLinks, 5, 0, [['staff-manufacturers.php','Manufacturers',['staff-manufacturers.php']]]);
 if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'orders_manage')) array_splice($ltcLinks, 2, 0, [['staff-orders.php','Orders',['staff-orders.php']]]);
 ?>
-<nav class="ltc-nav" aria-label="Portal navigation">
+<nav class="ltc-nav<?php echo $ltcStaff ? ' ltc-nav-staff' : ''; ?>" aria-label="Portal navigation">
   <div class="ltc-nav-inner">
     <a class="ltc-brand" href="<?php echo $ltcStaff ? 'staff-dashboard.php' : 'index.php'; ?>"><?php echo $ltcStaff ? 'LTC Staff Portal' : 'LTC Tyres'; ?></a>
     <div class="ltc-nav-links">

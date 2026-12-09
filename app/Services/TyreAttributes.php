@@ -6,8 +6,16 @@ namespace App\Services;
 final class TyreAttributes {
     public static function brand(string $value): string {
         $value=trim(preg_replace('/\s+/', ' ', $value));
+        // Only explicitly approved aliases are combined in the portal.
+        $aliases = [
+            'BFGOODRICH'=>'BFGoodrich','BF GOODRICH'=>'BFGoodrich','B F GOODRICH'=>'BFGoodrich','B.F.GOODRICH'=>'BFGoodrich',
+            'YOKOHAMA'=>'Yokohama','YOKOHAMA TYRE CO'=>'Yokohama',
+            'I-LINK'=>'iLink','ILINK'=>'iLink','ROADX'=>'RoadX','ROAD-X'=>'RoadX',
+            'POWER TRAC'=>'Powertrac','POWERTRAC'=>'Powertrac',
+            'THREE A'=>'Three-A','THREE-A'=>'Three-A','3A'=>'Three-A', 'MAXXIS'=>'Maxxis'
+        ];
         if (preg_match('/^B\.?\s*F\.?\s*GOODRICH$/i', $value)) return 'BFGoodrich';
-        if (strcasecmp($value,'Maxxis')===0) return 'Maxxis';
+        if (isset($aliases[strtoupper($value)])) return $aliases[strtoupper($value)];
         return $value;
     }
     public static function grade($value): string {

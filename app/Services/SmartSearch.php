@@ -20,8 +20,8 @@ final class SmartSearch {
         $out=[];foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r){$s=[];foreach(['Width','Ratio','Diameter'] as $k){$v=(string)$r[$k];if(strpos($v,'.')!==false)$v=rtrim(rtrim($v,'0'),'.');if(!TyreSearchService::validDimension($v)||(float)$v<=0)continue 2;$s[]=$v;}$out[]=implode('/',array_slice($s,0,2)).'R'.$s[2];}return array_values(array_unique($out));
     }
     public static function tierMap(array $rows): array {
-        $map=[];foreach($rows as $r){$key=strtoupper(TyreAttributes::brand((string)$r['Manufacturer']));if($key==='')continue;$v=strtolower(trim((string)($r['banding']??'')));$tier=['budget'=>'Budget','mid-range'=>'Mid-Range','mid range'=>'Mid-Range','midrange'=>'Mid-Range','premium'=>'Premium'][$v]??null;if(array_key_exists($key,$map)&&$map[$key]!==$tier)$map[$key]=null;else $map[$key]=$tier;}// LTC promotes Maxxis as mid-range; override only in the new portal.
-        $map['MAXXIS']='Mid-Range'; return $map;
+        $map=[];foreach($rows as $r){$key=strtoupper(TyreAttributes::brand((string)$r['Manufacturer']));if($key==='')continue;$v=strtolower(trim((string)($r['banding']??'')));$tier=['budget'=>'Budget','mid-range'=>'Mid-Range','mid range'=>'Mid-Range','midrange'=>'Mid-Range','premium'=>'Premium'][$v]??null;if(array_key_exists($key,$map)&&$map[$key]!==$tier)$map[$key]=null;else $map[$key]=$tier;}
+        return $map;
     }
     public static function staffResults(PDO $pdo,array $size,string $supplier,bool $customer,string $minqty='1',string $availability='all'): array {
         $markup=CustomerPricing::staffMarkup($pdo,$size['r']);
