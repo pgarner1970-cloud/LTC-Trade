@@ -33,14 +33,14 @@ final class RimTradePricing
         if(!in_array($method,['fixed','percentage'],true)) throw new InvalidArgumentException('Choose fixed amount or percentage.');
         return ['method'=>$method,'markup_value'=>PricingPreview::amount(trim($value),100000)];
     }
-    public static function index(array $rows): array {
+    public static function index(array $rows,bool $requireFallback=true): array {
         $map=[];
         foreach($rows as $raw){
             $r=self::normalize($raw); $key=$r['rim_size'];
             if(isset($map[$key])) throw new RuntimeException('Duplicate rim markup.');
             $map[$key]=$r;
         }
-        if(!isset($map['0.00']) || count($map)<2) throw new RuntimeException('Rim pricing is incomplete.');
+        if(!$map || ($requireFallback && (!isset($map['0.00']) || count($map)<2))) throw new RuntimeException('Rim pricing is incomplete.');
         return $map;
     }
     public static function load(PDO $pdo): array {

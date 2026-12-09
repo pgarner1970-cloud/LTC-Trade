@@ -5,6 +5,7 @@ use PDO;
 use InvalidArgumentException;
 use RuntimeException;
 require_once __DIR__.'/PricingPreview.php';
+require_once __DIR__.'/RimRetailPricing.php';
 /** Customer display pricing, independent of LTC Trade and legacy retail configuration. */
 final class CustomerPricing {
     public static function fromForm(string $method,string $value): array {
@@ -35,13 +36,12 @@ final class CustomerPricing {
             $pdo->commit();
         }catch(\Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
     }
-    public static function staffMarkup(PDO $pdo,string $rim): ?string {
-        $q=$pdo->prepare('SELECT rimMarkupMailOrder FROM tblrim WHERE rimDesc=? LIMIT 2');$q->execute([$rim]);$rows=$q->fetchAll(PDO::FETCH_COLUMN);
-        if(count($rows)!==1||!is_numeric($rows[0])||(float)$rows[0]<0)return null;
-        return number_format((float)$rows[0],2,'.','');
+    public static function staffMarkup(PDO $pdo,string $rim): ?array {
+        return RimRetailPricing::rule(RimRetailPricing::load($pdo),$rim);
     }
-    public static function staffQuote($buy,?string $markup): ?string {
+    public static function staffQuote($buy,?array $markup): ?string {
         if($markup===null||!is_numeric($buy)||(float)$buy<=0)return null;
-        return PricingPreview::decimal(intdiv((PricingPreview::amount(number_format((float)$buy,2,'.',''))+PricingPreview::amount($markup))*120+50,100));
+        $cost=PricingPreview::amount(number_format((float)$buy,2,'.',''));
+        return PricingPreview::decimal(RimRetailPricing::calculate($cost,$markup)['total']);
     }
 }

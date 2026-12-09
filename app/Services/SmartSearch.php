@@ -39,7 +39,7 @@ final class SmartSearch {
         }
         return self::projectStaff($eligible,$markup,$customer);
     }
-    public static function projectStaff(array $groups,?string $markup,bool $customer): array {
+    public static function projectStaff(array $groups,?array $markup,bool $customer): array {
         $out=[];foreach($groups as $g){$r=$g['best'];$row=[];foreach(['EAN','Manufacturer','TyreDesc','LTCClass','Speed','RollingRes','WetGrip','NoisePerf'] as $k)$row[$k]=(string)($r[$k]??'');
             $row['UnitRetail']=CustomerPricing::staffQuote($r['UnitBuyPrice'],$markup);$row['DeliveryDate']=$r['delivery']['date']??null;$row['DeliveryLabel']=\trade_delivery_label($r['delivery']??null);
             if(!$customer){$row['Supplier']=(string)$r['Supplier'];$row['UnitBuyPrice']=number_format((float)$r['UnitBuyPrice'],2,'.','');$row['Alternatives']=[];foreach($g['alternatives'] as $a)$row['Alternatives'][]=['Supplier'=>(string)$a['Supplier'],'UnitBuyPrice'=>number_format((float)$a['UnitBuyPrice'],2,'.',''),'UnitRetail'=>CustomerPricing::staffQuote($a['UnitBuyPrice'],$markup),'DeliveryDate'=>$a['delivery']['date']??null,'DeliveryLabel'=>\trade_delivery_label($a['delivery']??null)];}
