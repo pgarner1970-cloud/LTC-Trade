@@ -2,6 +2,9 @@
 require_once __DIR__ . "/functions/trade_guard.php";
 trade_require(true);
 $customerView=($_GET['view']??'')==='customer';
+require_once __DIR__.'/functions/trade_customer_view.php';
+$customerReady=trade_customer_view_ready((int)portal_current()['id']);
+if($customerView&&!$customerReady){header('Location: '.trade_customer_view_settings_url(),true,303);exit;}
 ?>
 <html lang="en">
 
@@ -110,7 +113,7 @@ $customerView=($_GET['view']??'')==='customer';
         <div id="page-content-wrapper">
 
             <div class="container-fluid">
-                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 my-2"><h3>Tyre Search<?= $customerView?' – Customer View':'' ?></h3><a id="switch-view" class="btn btn-outline-primary" href="stock-multi.php<?= $customerView?'':'?view=customer' ?>"><?= $customerView?'Return to Trade View':'Customer View' ?></a></div><?php if($customerView):?><p>Retail prices include VAT. To purchase tyres, return to Trade View.</p><?php endif;?>
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 my-2"><h3>Tyre Search<?= $customerView?' – Customer View':'' ?></h3><?php if($customerReady):?><a id="switch-view" class="btn btn-outline-primary" href="stock-multi.php<?= $customerView?'':'?view=customer' ?>"><?= $customerView?'Return to Trade View':'Customer View' ?></a><?php else:?><a class="btn btn-outline-primary" href="<?=htmlspecialchars(trade_customer_view_settings_url(),ENT_QUOTES,'UTF-8')?>">Set up Customer View</a><?php endif;?></div><?php if($customerView):?><p>Retail prices include VAT. To purchase tyres, return to Trade View.</p><?php endif;?>
 				<form name="search" id="search" class="row gy-2 gx-3 align-items-center">
 
                     <!-- NEW: Quick tyre size input -->

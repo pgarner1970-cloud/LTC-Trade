@@ -1,11 +1,16 @@
 <?php
 require_once __DIR__ . "/functions/trade_guard.php";
 trade_require(true);
+require_once __DIR__.'/app/Services/CheckoutRules.php';
+$termsUrl=\App\Services\CheckoutRules::termsUrl();
+$termsToken=\App\Services\CheckoutRules::termsToken($termsUrl);
 ?>
 <html lang="en">
 
 <head>
     <?php trade_csrf_meta(); ?>
+    <meta name="trade-terms-url" content="<?=htmlspecialchars($termsUrl??'',ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?>">
+    <meta name="trade-terms-token" content="<?=htmlspecialchars($termsToken,ENT_QUOTES,'UTF-8')?>">
 
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
@@ -22,7 +27,7 @@ trade_require(true);
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/toastr.min.js"></script>
-    <script src="js/checkout.js?v=20261203-basket4a"></script>
+    <script src="js/checkout.js?v=20261209-t11"></script>
 <style>
 .checkout-summary,.checkout-details{border:1px solid #dee5ed;border-radius:.7rem;padding:1rem;background:#fff;height:100%}
 .checkout-item{padding:.75rem 0;border-bottom:1px solid #e6eaf0}

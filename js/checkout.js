@@ -2,6 +2,16 @@ $(function () {
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function csrf(){return {'X-Trade-CSRF':$('meta[name=trade-csrf]').attr('content')};}
 function money(v){return '£'+Number(v||0).toFixed(2);}
+  var termsUrl=$('meta[name=trade-terms-url]').attr('content')||'';
+  var termsToken=$('meta[name=trade-terms-token]').attr('content')||'';
+  var termsReady=!!(termsUrl&&termsToken);
+  function noteLength(value){return Array.from(String(value).replace(/\r\n?/g,'\n')).length;}
+  function updateNotes(input){
+    var length=noteLength(input.value);
+    input.setCustomValidity(length>250?'Delivery notes must be 250 characters or fewer.':'');
+    $('#notes-count').text(length+' / 250 characters').toggleClass('text-danger',length>250);
+    return length<=250;
+  }
   function error(msg){if(window.toastr)toastr.error(msg);else alert(msg);}
   $.when(
     $.ajax({url:'functions/userfetchsingle.php',method:'POST',dataType:'json'}),
@@ -25,17 +35,22 @@ function money(v){return '£'+Number(v||0).toFixed(2);}
     html+='<div class="mb-3"><label for="order_name" class="form-label">Name</label><input class="form-control" id="order_name" name="order_name" autocomplete="name" required maxlength="150" placeholder="Enter your name"></div>';
     html+='<div class="mb-3"><label for="order_ref" class="form-label">Your reference / PO number</label><input class="form-control" id="order_ref" name="order_ref" required maxlength="150" placeholder="e.g. vehicle registration or PO"></div>';
     html+='<div class="mb-3"><label for="email" class="form-label">Email</label><input type="email" class="form-control" id="email" name="email" readonly autocomplete="email" value="'+esc(user.email)+'"></div>';
-    html+='<div class="mb-3"><label for="notes" class="form-label">Delivery notes / special instructions (optional)</label><textarea id="notes" name="notes" class="form-control" maxlength="250" rows="3"></textarea><small class="text-muted">Maximum 250 bytes.</small></div>';
+    html+='<div class="mb-3"><label for="notes" class="form-label">Delivery notes / special instructions (optional)</label><textarea id="notes" name="notes" class="form-control" rows="3" aria-describedby="notes-count"></textarea><small id="notes-count" class="text-muted" role="status" aria-live="polite">0 / 250 characters</small></div>';
     html+='<div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="delivery_agree" name="delivery_agree" value="1" required><label class="form-check-label" for="delivery_agree">I have reviewed the estimated delivery dates shown above.</label></div>';
-    html+='<div class="form-check mb-4"><input class="form-check-input" type="checkbox" id="agree" name="agree" required><label class="form-check-label" for="agree">I agree to the Terms &amp; Conditions of Sale</label></div>';
-    html+='<button class="btn btn-primary checkout-submit" id="submitbtn" type="submit" '+(!rows.length?'disabled':'')+'>Submit Order</button><p id="checkout-status" class="small mt-2" role="status" aria-live="polite"></p></form></section></div></div>';
+    if(termsReady){
+      html+='<input type="hidden" name="terms_token" value="'+esc(termsToken)+'"><div class="form-check mb-4"><input class="form-check-input" type="checkbox" id="agree" name="agree" required><label class="form-check-label" for="agree">I agree to the </label><a href="'+esc(termsUrl)+'" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions of Sale</a> <small class="text-muted">(opens in a new tab)</small></div>';
+    }else{
+      html+='<div class="alert alert-warning" role="alert">Trade Terms &amp; Conditions of Sale are not currently available. Please contact LTC before placing an order. Your basket will be retained.</div>';
+    }
+    html+='<button class="btn btn-primary checkout-submit" id="submitbtn" type="submit" '+(!rows.length||!termsReady?'disabled':'')+'>Submit Order</button><p id="checkout-status" class="small mt-2" role="status" aria-live="polite"></p></form></section></div></div>';
     $('#resultsDiv').html(html);
   }).fail(function(){$('#resultsDiv').html('<div class="alert alert-warning">Could not load checkout. Return to your basket and review it before ordering.</div><a class="btn btn-outline-primary" href="basket.php">Back to basket</a>');error('Could not load checkout.');});
+  $(document).on('input','#notes',function(){updateNotes(this);});
   $(document).on('submit','#checkout_form',function(e){
     e.preventDefault();
     var form=this;
-    if(!form.checkValidity()){form.reportValidity();return;}
-    if(window.TextEncoder && new TextEncoder().encode(form.elements.notes.value.trim()).length>250){error('Delivery notes are too long. Please shorten them.');return;}
+    if(!termsReady){error('Trade Terms of Sale are not available. Please contact LTC.');return;}
+    if(!updateNotes(form.elements.notes)||!form.checkValidity()){form.reportValidity();return;}
     var $btn=$('#submitbtn');
     if($btn.prop('disabled'))return;
     $btn.prop('disabled',true).text('Submitting…');

@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__.'/trade_guard.php';trade_mutation();require_once __DIR__.'/db.php';require_once __DIR__.'/accountbasket.php';require_once __DIR__.'/trade_tokens.php';require_once __DIR__.'/../app/Services/PricingService.php';
+require_once __DIR__.'/../app/Services/CheckoutRules.php';
+use App\Services\CheckoutRules;
 $token=$_POST['checkout_token']??null;
 if(!is_string($token)||!preg_match('/\A[a-f0-9]{32}\z/D',$token))trade_error('Invalid checkout. Reload checkout.',409);
 $hash=hash('sha256',$token);$uid=basket_user_id();$username=portal_current()['username'];
@@ -9,10 +11,15 @@ try{
     // Check durable receipt before token expiry or revision checks. Retrying a committed request never creates another order.
     $q=$pdo->prepare('SELECT order_id FROM tblportalcheckoutreceipt WHERE token_hash=? AND user_id=?');$q->execute([$hash,$uid]);$prior=$q->fetchColumn();
     if($prior){$pdo->commit();trade_json(['order_id'=>(int)$prior]);}
+    // A committed order can still be recovered above even if the terms URL changes.
+    $termsUrl=CheckoutRules::termsUrl();
+    if($termsUrl===null)throw new BasketConflict('Trade Terms of Sale are not available. Please contact LTC before placing an order.',503);
+    if(!CheckoutRules::termsAccepted($termsUrl,$_POST['agree']??null,$_POST['terms_token']??null))throw new BasketConflict('Reload checkout and accept the current Trade Terms of Sale.',409);
     $review=trade_resolve_token('checkout_review',$token);
     if(!$review||($_POST['delivery_agree']??'')!=='1'||($_POST['agree']??'')!=='on')throw new BasketConflict('Checkout expired or not accepted. Reload checkout and review your order.');
     basket_assert_revision($review,$rev);
-    $fields=[];foreach(['order_name'=>150,'order_ref'=>150,'notes'=>250] as $name=>$limit){$v=$_POST[$name]??'';if(!is_string($v)||strlen(trim($v))>$limit||preg_match('/\x00/',$v))throw new BasketConflict('Order details are invalid or too long.',400);$fields[$name]=trim($v);}
+    $fields=[];foreach(['order_name'=>150,'order_ref'=>150] as $name=>$limit){$v=$_POST[$name]??'';if(!is_string($v)||strlen(trim($v))>$limit||preg_match('/\x00/',$v))throw new BasketConflict('Order details are invalid or too long.',400);$fields[$name]=trim($v);}
+    try{$fields['notes']=CheckoutRules::notes($_POST['notes']??'');}catch(InvalidArgumentException $e){throw new BasketConflict($e->getMessage(),400);}
     if($fields['order_name']===''||$fields['order_ref']==='')throw new BasketConflict('Enter your name and order reference or PO number.',400);
     $q=$pdo->prepare("SELECT email FROM tblusers WHERE id=? AND username=? AND usertype='T'");$q->execute([$uid,$username]);$email=(string)$q->fetchColumn();if(!filter_var($email,FILTER_VALIDATE_EMAIL))throw new BasketConflict('Registered email unavailable.');
     $lines=basket_rows($pdo,$uid);if(!$lines)throw new BasketConflict('Basket is empty.');
