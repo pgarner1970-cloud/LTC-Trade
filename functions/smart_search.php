@@ -15,7 +15,7 @@ if(!in_array($view,['normal','customer'],true))trade_json(['error'=>'Invalid vie
 $customer=$view==='customer';$action=$_POST['action']??'';
 try {
     if($action==='search'&&$trade){
-        // Smart Search uses anonymous price/date choices; legacy endpoint keeps its single-offer behaviour.
+        // Trade uses one server-selected offer per EAN in both viewing modes.
         $smartSearchRequest=true;
         $_POST['view']=$customer?'customer':'trade';
         require __DIR__.'/stock_multi_search.php';exit;

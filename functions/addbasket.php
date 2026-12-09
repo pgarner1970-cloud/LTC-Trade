@@ -3,7 +3,7 @@ require_once __DIR__.'/trade_guard.php';trade_mutation();
 require_once __DIR__.'/trade_tokens.php';require_once __DIR__.'/db.php';require_once __DIR__.'/accountbasket.php';
 require_once __DIR__.'/../app/Services/PricingService.php';
 $offer=trade_resolve_token('offer',$_POST['id']??null);$qty=filter_var($_POST['quantity']??null,FILTER_VALIDATE_INT);
-if(!$offer)trade_error('Selection expired or invalid. Search again.',409);
+if(!$offer||($offer['policy']??'')!=='single-v1')trade_error('Selection expired or invalid. Search again.',409);
 if($qty===false||$qty<1||$qty>99)trade_error('Invalid quantity.');
 try{
     $uid=basket_user_id();basket_begin($pdo,$uid);$ean=$offer['ean'];$source=$offer['source'];
