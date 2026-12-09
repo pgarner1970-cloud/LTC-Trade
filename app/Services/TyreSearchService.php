@@ -53,7 +53,7 @@ final class TyreSearchService
                 $args=array_merge($args,$grades);
             }
         }
-        $sql='SELECT t.EAN,t.Supplier,t.Manufacturer,t.TyreDesc,t.LTCClass,t.Speed,t.RollingRes,t.WetGrip,t.NoisePerf,t.UnitBuyPrice FROM tbltyredata t WHERE '.implode(' AND ',$where).' ORDER BY t.UnitBuyPrice ASC,t.Supplier ASC,t.EAN ASC,t.TyreDesc ASC,t.Manufacturer ASC,t.LTCClass ASC,t.Speed ASC,t.RollingRes ASC,t.WetGrip ASC,t.NoisePerf ASC LIMIT 10001';
+        $sql='SELECT t.EAN,t.Supplier,t.Manufacturer,t.TyreDesc,t.LTCClass,t.Speed,t.RollingRes,t.WetGrip,t.NoisePerf,t.UnitBuyPrice,t.Class,t.RunFlat,t.OEFitment FROM tbltyredata t WHERE '.implode(' AND ',$where).' ORDER BY t.UnitBuyPrice ASC,t.Supplier ASC,t.EAN ASC,t.TyreDesc ASC,t.Manufacturer ASC,t.LTCClass ASC,t.Speed ASC,t.RollingRes ASC,t.WetGrip ASC,t.NoisePerf ASC LIMIT 10001';
         $stmt=$pdo->prepare($sql); $stmt->execute($args); $rows=$stmt->fetchAll(PDO::FETCH_ASSOC);
         if (count($rows)>10000) throw new RuntimeException('Too many matches. Narrow your search.');
         return self::groupStaffOffers($rows);

@@ -13,6 +13,7 @@ $customerView=$view==='customer';
 // Smart Search and the older Trade endpoint share the same single-offer policy.
 $smart=!empty($smartSearchRequest);
 require_once __DIR__ . '/../app/Services/TradeOfferSelection.php';
+require_once __DIR__ . '/../app/Services/TyreAttributes.php';
 
 // Search the private database directly. Never forward the public API response.
 $values = [];
@@ -47,7 +48,7 @@ try {
     }
     if($customerView && $retailRule===null)trade_json(['error'=>'Set your retail markup in My Account before using Customer View.'],409);
     $snapshot=\App\Services\PricingService::snapshot($pdo,$userId);
-    $sql = 'SELECT t.EAN,t.Supplier,t.Manufacturer,t.TyreDesc,t.LTCClass,t.Speed,t.RollingRes,t.WetGrip,t.NoisePerf,t.Stock,
+    $sql = 'SELECT t.EAN,t.Supplier,t.Manufacturer,t.TyreDesc,t.LTCClass,t.Speed,t.RollingRes,t.WetGrip,t.NoisePerf,t.Stock,t.Class,t.RunFlat,t.OEFitment,
                    '.\App\Services\PricingService::selectPrice($snapshot).'
             FROM tbltyredata t'.\App\Services\PricingService::rimJoin($snapshot).'
             JOIN tbltyredataupdates u ON u.Supplier = t.Supplier
@@ -85,6 +86,7 @@ try {
             'TyreDesc'=>trim(preg_replace('/[\\s]+/',' ',(string)$row['TyreDesc'])),'LTCClass'=>(string)$row['LTCClass'],'Speed'=>(string)$row['Speed'],
             'RollingRes'=>(string)$row['RollingRes'],'WetGrip'=>(string)$row['WetGrip'],'NoisePerf'=>(string)$row['NoisePerf'],
             'DeliveryDate'=>$delivery['date'],'DeliveryLabel'=>$smart?trade_delivery_label($delivery):$delivery['label']];
+        if($smart)$public=array_replace($public,\App\Services\TyreAttributes::publicFields($row));
         if($customerView){
             $public['UnitRetail']=\App\Services\CustomerPricing::garageQuote($price,$retailRule);
         }else{

@@ -28,4 +28,4 @@ function smart_h($v):string{return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SU
 <textarea id="ss-quote-text" rows="4" readonly></textarea>
 <form method="dialog"><button class="ss-button ss-outline" type="submit">Close</button></form>
 </dialog>
-</main><script src="js/smart-search.js?v=20261209-single1" defer></script></body></html>
+</main><script src="js/smart-search.js?v=20261209-data1" defer></script></body></html>

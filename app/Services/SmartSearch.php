@@ -4,6 +4,7 @@ namespace App\Services;
 use PDO;
 use InvalidArgumentException;
 require_once __DIR__.'/TyreSearchService.php';
+require_once __DIR__.'/TyreAttributes.php';
 require_once __DIR__.'/CustomerPricing.php';
 require_once __DIR__.'/../../functions/deliveryfunctions.php';
 /** Read-only catalogue helpers and explicitly projected staff results. */
@@ -19,7 +20,8 @@ final class SmartSearch {
         $out=[];foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r){$s=[];foreach(['Width','Ratio','Diameter'] as $k){$v=(string)$r[$k];if(strpos($v,'.')!==false)$v=rtrim(rtrim($v,'0'),'.');if(!TyreSearchService::validDimension($v)||(float)$v<=0)continue 2;$s[]=$v;}$out[]=implode('/',array_slice($s,0,2)).'R'.$s[2];}return array_values(array_unique($out));
     }
     public static function tierMap(array $rows): array {
-        $map=[];foreach($rows as $r){$key=strtoupper(trim((string)$r['Manufacturer']));if($key==='')continue;$v=strtolower(trim((string)($r['banding']??'')));$tier=['budget'=>'Budget','mid-range'=>'Mid-Range','mid range'=>'Mid-Range','midrange'=>'Mid-Range','premium'=>'Premium'][$v]??null;if(array_key_exists($key,$map)&&$map[$key]!==$tier)$map[$key]=null;else $map[$key]=$tier;}return $map;
+        $map=[];foreach($rows as $r){$key=strtoupper(TyreAttributes::brand((string)$r['Manufacturer']));if($key==='')continue;$v=strtolower(trim((string)($r['banding']??'')));$tier=['budget'=>'Budget','mid-range'=>'Mid-Range','mid range'=>'Mid-Range','midrange'=>'Mid-Range','premium'=>'Premium'][$v]??null;if(array_key_exists($key,$map)&&$map[$key]!==$tier)$map[$key]=null;else $map[$key]=$tier;}// LTC promotes Maxxis as mid-range; override only in the new portal.
+        $map['MAXXIS']='Mid-Range'; return $map;
     }
     public static function staffResults(PDO $pdo,array $size,string $supplier,bool $customer,string $minqty='1',string $availability='all'): array {
         $markup=CustomerPricing::staffMarkup($pdo,$size['r']);
@@ -41,6 +43,7 @@ final class SmartSearch {
     }
     public static function projectStaff(array $groups,?array $markup,bool $customer): array {
         $out=[];foreach($groups as $g){$r=$g['best'];$row=[];foreach(['EAN','Manufacturer','TyreDesc','LTCClass','Speed','RollingRes','WetGrip','NoisePerf'] as $k)$row[$k]=(string)($r[$k]??'');
+            $row=array_replace($row,TyreAttributes::publicFields($r));
             $row['UnitRetail']=CustomerPricing::staffQuote($r['UnitBuyPrice'],$markup);$row['DeliveryDate']=$r['delivery']['date']??null;$row['DeliveryLabel']=\trade_delivery_label($r['delivery']??null);
             if(!$customer){$row['Supplier']=(string)$r['Supplier'];$row['UnitBuyPrice']=number_format((float)$r['UnitBuyPrice'],2,'.','');$row['Alternatives']=[];foreach($g['alternatives'] as $a)$row['Alternatives'][]=['Supplier'=>(string)$a['Supplier'],'UnitBuyPrice'=>number_format((float)$a['UnitBuyPrice'],2,'.',''),'UnitRetail'=>CustomerPricing::staffQuote($a['UnitBuyPrice'],$markup),'DeliveryDate'=>$a['delivery']['date']??null,'DeliveryLabel'=>\trade_delivery_label($a['delivery']??null)];}
             $out[]=$row;
