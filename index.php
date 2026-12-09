@@ -1,79 +1,24 @@
 <?php
-require_once __DIR__ . "/functions/portal_auth.php";
-if (in_array(portal_role(), ['A','U'], true)) { header('Location: staff-dashboard.php'); exit; }
+require_once __DIR__.'/functions/portal_auth.php';
+if(in_array(portal_role(),['A','U'],true)){header('Location: staff-dashboard.php');exit;}
 trade_require(true);
+require_once __DIR__.'/functions/db.php';require_once __DIR__.'/app/Services/TradeOrders.php';require_once __DIR__.'/functions/trade_order_view.php';
+$user=portal_current();$search=is_string($_GET['q']??null)?trim($_GET['q']):'';if(strlen($search)>150)$search='';
+$stage=is_string($_GET['status']??null)?$_GET['status']:'';if(!isset(TradeOrders::STAGES[$stage]))$stage='';
+$page=max(1,(int)filter_var($_GET['page']??1,FILTER_VALIDATE_INT));$id=filter_var($_GET['id']??null,FILTER_VALIDATE_INT);
+$h=null;$lines=[];$listing=null;
+try{if(isset($_GET['id'])){if(!$id||$id<1||!($h=TradeOrders::header($pdo,$user,$id))){http_response_code(404);exit('Order not found.');}$lines=TradeOrders::lines($pdo,$user,$id);}else{$listing=TradeOrders::listing($pdo,$user,$search,$stage,$page);}}catch(Throwable $e){error_log('LTC order history failure: '.get_class($e));http_response_code(503);exit('Unable to load orders. Please try again.');}
+$flash=$_SESSION['trade_reorder_flash']??null;unset($_SESSION['trade_reorder_flash']);
+order_page_start('Your orders');
 ?>
-<html lang="en">
-
-<head>
-    <?php trade_csrf_meta(); ?>
-
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content="">
-    <meta name="author" content="">
-
-    <title>LTC Trade Site</title>
-
-    <!-- Bootstrap core CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/toastr.min.css">
-    <link rel="stylesheet" href="css/messages.css">
-    <link rel="stylesheet" href="css/chevron.css">
-    <!-- Custom styles for this template -->
-    
-    <!-- <link href="css/simple-sidebar.css" rel="stylesheet"> -->
-
-</head>
-
-<body>
-
-    <div id="wrapper">
-
-	<?php include("functions/mainfunctions.php"); ?>
-	<?php include("functions/menu.php"); ?>
-
-        <!-- Page Content -->
-        <div id="page-content-wrapper" class="row">
-			<?php
-			    displayCounter();
-			    displayOrderThanks();
-			?>
-		    <div id="orderStatus"></div>
-		</div>
-        <!-- /#page-content-wrapper -->
-
-    </div>
-    <!-- /#wrapper -->
-
-    <!-- Bootstrap core JavaScript -->
-    <script src="vendor/jquery/jquery.min.js"></script>
-    <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js" integrity="sha384-Tc5IQib027qvyjSMfHjOMaLkfuWVxZxUPnCJA7l2mCWNIpG9mGCD8wGNIcPD7Txa" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="js/main_trade.js?v=20261203-basket4a"></script>
-
-</body>
-
-</html>
-
-<div id="orderModal" class="modal fade">
-	<div class="modal-dialog">
-		<form method="post" id="basket_form" enctype="multipart/form-data">
-		<div class="modal-content">
-			<div class="modal-header">
-				<h4 class="modal-title">Update Order</h4>
-				<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-			</div>
-			<div class="modal-body">
-				<label>Status</label>
-				<input type="text" name="quantity" id="quantity" class="form-control" required />
-			</div>
-			<div class="modal-footer">
-				<input type="hidden" name="basket_id" id="basket_id" />
-				<input type="hidden" name="operation" id="operation" value="Edit"/>
-				<input type="submit" name="action" id="action" class="btn btn-success" value="Update" />
-			</div>
-		</div>
-		</form>
-	</div>
-</div>
+<section class="orders-heading"><div><div class="orders-kicker">LTC TRADE PORTAL</div><h1><?= $h?'Order #'.oh($id):'Your orders'?></h1><p><?= $h?'Review the original order and reorder using current prices.':'Review your orders, track their progress and reorder tyres.'?></p></div><a class="btn btn-outline-primary" href="<?= $h?'index.php':'smart-search.php'?>"><?= $h?'Back to orders':'Continue shopping'?></a></section>
+<?php if($flash):?><div class="alert alert-success" role="status"><?=oh($flash)?> <a href="basket.php">Review basket</a>. No new order has been placed.</div><?php endif;?>
+<?php if(!$h): ?>
+<form class="orders-filters" method="get" action="index.php"><div><label for="q">Search order number, reference or registration</label><input class="form-control" name="q" id="q" maxlength="150" value="<?=oh($search)?>" placeholder="e.g. AB12 CDE or 123"></div><div><label for="status">Status</label><select class="form-select" name="status" id="status"><option value="">All statuses</option><?php foreach(TradeOrders::STAGES as $key=>$label):?><option value="<?=oh($key)?>" <?=$stage===$key?'selected':''?>><?=oh($label)?></option><?php endforeach;?></select></div><button class="btn btn-primary">Search</button><a class="btn btn-outline-secondary" href="index.php">Clear</a></form>
+<p class="orders-count"><?=oh($listing['total'])?> matching orders</p>
+<?php if(!$listing['orders']):?><div class="orders-panel">No orders match your search.</div><?php endif;?>
+<div class="order-list"><?php foreach($listing['orders'] as $o):?><article class="orders-panel order-card"><div class="order-card-top"><div><h2><a href="<?=oh(order_url(['id'=>$o['order_id']]))?>">Order #<?=oh($o['order_id'])?></a></h2><span class="order-muted"><?=oh(od($o['order_date']))?></span></div><div class="order-amount"><?=om(basket_pence($o['order_value']))?><small>ex VAT</small></div></div><div class="order-meta"><div><small>Reference / registration</small><strong><?=oh($o['order_ref']?:'—')?></strong></div><div><small>Placed by</small><?=oh($o['order_name'])?></div><div><small>Tyres</small><?=oh($o['order_quantity'])?></div></div><?php order_progress((string)$o['order_processed']);?><div class="order-actions"><a class="btn btn-outline-primary" href="<?=oh(order_url(['id'=>$o['order_id']]))?>">View order</a><form method="post" action="reorder.php"><?php order_csrf();?><input type="hidden" name="id" value="<?=oh($o['order_id'])?>"><button class="btn btn-primary">Reorder</button></form></div></article><?php endforeach;?></div>
+<div class="order-pagination"><span>Page <?=oh($listing['page'])?> of <?=oh($listing['pages'])?></span><?php if($listing['page']>1):?><a class="btn btn-outline-primary" href="<?=oh(order_url(['q'=>$search,'status'=>$stage,'page'=>$listing['page']-1]))?>">Previous</a><?php endif;?><?php if($listing['page']<$listing['pages']):?><a class="btn btn-outline-primary" href="<?=oh(order_url(['q'=>$search,'status'=>$stage,'page'=>$listing['page']+1]))?>">Next</a><?php endif;?></div>
+<?php else:?>
+<section class="orders-panel"><div class="order-meta"><div><small>Date</small><?=oh(od($h['order_date']))?></div><div><small>Reference / registration</small><?=oh($h['order_ref'])?></div><div><small>Placed by</small><?=oh($h['order_name'])?></div><div><small>Tyres</small><?=oh($h['order_quantity'])?></div></div><?php order_progress((string)$h['order_processed']);?><?php if(trim((string)$h['order_notes'])!==''):?><p class="order-notes"><strong>Delivery notes:</strong> <?=nl2br(oh($h['order_notes']))?></p><?php endif;?><h2>Order items</h2><?php if(!$lines):?><p>No recorded items.</p><?php endif;?><?php foreach($lines as $l):?><div class="order-line"><div><strong><?=oh($l['TyreDesc'])?></strong><small>Estimated delivery when ordered: <?=oh(od($l['delivery_date']))?></small></div><div><?=oh($l['Quantity'])?> × <?=om(basket_pence($l['UnitSellPrice']))?><small>unit ex VAT</small></div><div><strong><?=om((int)$l['Quantity']*basket_pence($l['UnitSellPrice']))?></strong><small>line ex VAT</small></div></div><?php endforeach;?><div class="order-totals"><div>Subtotal ex VAT <strong><?=om(basket_pence($h['order_value']))?></strong></div><?php if($h['vat_pence']!==null):?><div>VAT <strong><?=om($h['vat_pence'])?></strong></div><div>Total inc VAT <strong><?=om((int)$h['subtotal_pence']+(int)$h['vat_pence'])?></strong></div><?php else:?><small>VAT totals were not recorded for this historical order.</small><?php endif;?></div><div class="order-actions"><?php if($h['vat_pence']!==null):?><a class="btn btn-outline-primary" href="order-confirmation.php?id=<?=oh($id)?>">Order confirmation</a><?php endif;?><?php if($lines):?><form method="post" action="reorder.php"><?php order_csrf();?><input type="hidden" name="id" value="<?=oh($id)?>"><button class="btn btn-primary">Reorder</button></form><?php endif;?></div><p class="order-muted mt-3 mb-0">Historical delivery estimates are not proof of dispatch or delivery. Order confirmation is not a VAT invoice.</p></section>
+<?php endif;order_page_end();
