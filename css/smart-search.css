@@ -33,3 +33,58 @@
 .ss-quote-dialog form{display:flex;justify-content:flex-end}
  .ss-quote-settings{font-size:12px;color:#0759bd;white-space:normal}
 @media(max-width:900px){.ss-table .ss-quote-cell{grid-column:1/-1;padding-top:8px}.ss-table .ss-quote-cell::before{display:none}.ss-quote{min-height:40px;font-size:13px;padding:8px 10px}}
+
+/* T4–T6: Jamie's 4 December colour and compact results specification. */
+.ss-category{--tier-color:#0054a6;--tier-ink:#0054a6;border:1px solid var(--tier-color);border-left:4px solid var(--tier-color);padding:8px 10px;transition:background .12s ease,box-shadow .12s ease;text-align:left;background:#fff}
+.ss-category-maxxis{--tier-color:#0054A6;--tier-ink:#0054A6}
+.ss-category-budget{--tier-color:#003381;--tier-ink:#003381}
+.ss-category-mid{--tier-color:#9F9F9F;--tier-ink:#575757}
+.ss-category-premium{--tier-color:#E4AF18;--tier-ink:#805700}
+.ss-category-all-season{--tier-color:#008000;--tier-ink:#008000}
+.ss-category-runflat{--tier-color:#4CAF50;--tier-ink:#26752a}
+/* Darker shades on light backgrounds retain readable text contrast for silver/gold/green. */
+.ss-category:hover,.ss-category[aria-pressed=true]{background:#f6f9fc;border-color:var(--tier-color);box-shadow:inset 0 0 0 1px var(--tier-color)}
+.ss-category[aria-pressed=true]{background:#edf4ff}
+.ss-category-heading{display:flex;align-items:center;gap:6px;margin-bottom:2px;min-width:0}
+.ss-category .ss-category-name{font-size:13px;color:var(--ink);font-weight:750;line-height:1.25}
+.ss-category .ss-category-icon{display:inline-flex;align-items:center;justify-content:center;color:var(--tier-ink);font-size:17px;line-height:1;font-weight:800;gap:1px;flex-shrink:0}
+.ss-category strong{color:var(--tier-ink);font-size:17px;line-height:1.2;margin-top:3px}
+.ss-icon{width:18px;height:18px;display:inline-block;vertical-align:middle;flex-shrink:0}
+.ss-season{display:inline-flex;align-items:center;gap:1px;color:var(--muted);white-space:nowrap}
+.ss-season .ss-icon-sun{color:#ac7800;fill:#ffe27a}
+.ss-season .ss-icon-snow{color:#1167b4}
+.ss-category-icon .ss-icon{width:16px;height:16px}
+.ss-brand-wrap{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.ss-brand-logo{object-fit:contain;width:auto;max-width:46px;height:18px}
+.ss-feature{display:inline-block;border-radius:4px;padding:2px 4px;font-size:10px;font-weight:750;line-height:1.2;white-space:nowrap;color:#fff;background:#565e68}
+.ss-feature-xl{background:#e2e5e9;color:#38434e}
+.ss-feature-rf{background:#20242a;color:#fff}
+.ss-feature-oe{background:#e6edf6;color:#263e58}
+.ss-feature-snow{background:#007a35;color:#fff}
+.ss-feature-ev{background:#0054a6;color:#fff}
+.ss-features{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+.ss-no-feature{color:var(--muted)}
+.ss-load-speed{font-weight:700;white-space:nowrap}
+.ss-vehicle{display:block;font-size:10px;color:var(--muted);font-weight:400;white-space:normal}
+.ss-rating{min-width:23px;height:22px;padding:0 4px;font-size:11px;border:0}
+.ss-fuel-rating.ss-rating-a{background:#00a651;color:#102d1c}
+.ss-fuel-rating.ss-rating-b{background:#9aca3c;color:#21320c}
+.ss-fuel-rating.ss-rating-c{background:#ffeb00;color:#433a00}
+.ss-fuel-rating.ss-rating-d{background:#ffb814;color:#503400}
+.ss-fuel-rating.ss-rating-e{background:#e71927;color:#160306}
+/* Legacy F/G grades stay readable when reported by a feed. */
+.ss-wet-rating.ss-rating-a{background:#0066aa;color:#fff}
+.ss-wet-rating.ss-rating-b{background:#007fbd;color:#fff}
+.ss-wet-rating.ss-rating-c{background:#48a1cf;color:#102e47}
+.ss-wet-rating.ss-rating-d{background:#77bde2;color:#17354b}
+.ss-wet-rating.ss-rating-e{background:#a8d4ee;color:#17354b}
+.ss-wet-rating.ss-rating-f{background:#c7e3f4;color:#17354b}
+.ss-wet-rating.ss-rating-g{background:#e0eef8;color:#17354b}
+.ss-noise-value{display:inline-flex;justify-content:center;align-items:center;min-width:25px;height:22px;background:#e4e7eb;color:#374151;border-radius:4px;padding:0 4px;font-size:11px;font-weight:650}
+@media(min-width:901px){
+  .ss-search{padding:12px 15px}.ss-heading h1{font-size:22px;margin:0 0 3px}.ss-label{margin:4px 0}.ss-combo{min-height:40px;padding:4px}.ss-combo input{padding:5px}.ss-search-foot{margin-top:3px}.ss-message{padding:6px 2px;min-height:30px}.ss-categories{margin-bottom:9px}.ss-result-head{margin-bottom:5px}
+  .ss-result-list{overflow-x:auto}.ss-table{font-size:12px;line-height:1.25}.ss-table th,.ss-table td{padding:5px 5px;vertical-align:middle}.ss-table thead th{font-size:10px;padding:6px 5px}.ss-table .ss-product{min-width:115px}.ss-table .ss-brand-cell{min-width:64px}.ss-brand{font-size:12px}.ss-description{font-size:12px;color:var(--ink);font-weight:600}.ss-spec{font-size:10px;margin-top:2px;line-height:1.2}.ss-table .ss-preferred .ss-brand-cell{border-left:3px solid #568ac3;padding-left:5px}.ss-table tbody tr.ss-preferred .ss-product{border-left:0;padding-left:5px}.ss-feature-cell{min-width:44px}.ss-label-values{white-space:nowrap!important}.ss-rating-group{gap:3px}.ss-season-cell{min-width:36px}.ss-availability{font-size:11px;min-width:85px}.ss-buy-controls{flex-wrap:nowrap;gap:4px;min-width:106px}.ss-qty button{width:23px;height:26px}.ss-qty input{width:26px;padding:3px 0}.ss-add{font-size:11px;padding:5px 6px}.ss-quote{font-size:10px;padding:5px 6px}.ss-alternatives summary{font-size:11px}.ss-money{font-size:12px}
+}
+@media(max-width:900px){
+  .ss-category{padding:7px 6px}.ss-category .ss-category-name{font-size:11px}.ss-category-heading{gap:3px}.ss-category .ss-category-icon{font-size:14px}.ss-category-icon .ss-icon{width:13px;height:13px}.ss-category strong{font-size:14px}.ss-category span{font-size:10px}.ss-table .ss-brand-cell{grid-column:1/-1;padding:0 0 2px}.ss-table .ss-brand-cell::before{display:none}.ss-table .ss-product{padding-top:0}.ss-table .ss-feature-cell{grid-column:1/-1}.ss-table .ss-season-cell .ss-season{margin-top:2px}.ss-feature{font-size:11px;padding:3px 5px}.ss-rating{height:25px;min-width:26px}.ss-noise-value{height:25px}.ss-vehicle{font-size:11px}
+}

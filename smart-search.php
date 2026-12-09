@@ -6,7 +6,7 @@ $customer=($_GET['view']??'')==='customer';
 header('X-Robots-Tag: noindex, nofollow');header('Referrer-Policy: no-referrer');
 function smart_h($v):string{return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
 ?><!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="smart-csrf" content="<?=smart_h(portal_login_csrf())?>"><?php if($trade&&!$customer)trade_csrf_meta();?><title>LTC – Smart Search</title><link rel="stylesheet" href="css/smart-search.css?v=20261203-quote2"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="smart-csrf" content="<?=smart_h(portal_login_csrf())?>"><?php if($trade&&!$customer)trade_csrf_meta();?><title>LTC – Smart Search</title><link rel="stylesheet" href="css/smart-search.css?v=20261209-visual1"></head>
 <body data-role="<?=$staff?'staff':'trade'?>" data-view="<?=$customer?'customer':'normal'?>" data-account="<?=(int)$user['id']?>">
 <?php if(!$customer){include __DIR__.'/functions/menu.php';}else{?><header class="ss-customer-header"><strong>Tyre selection</strong><span>Customer View · Prices include VAT</span></header><?php }?>
 <main id="smart-main" class="ss-main">
@@ -28,4 +28,4 @@ function smart_h($v):string{return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SU
 <textarea id="ss-quote-text" rows="4" readonly></textarea>
 <form method="dialog"><button class="ss-button ss-outline" type="submit">Close</button></form>
 </dialog>
-</main><script src="js/smart-search.js?v=20261209-data1" defer></script></body></html>
+</main><script src="js/smart-search.js?v=20261209-visual1" defer></script></body></html>
