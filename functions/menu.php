@@ -113,9 +113,9 @@ if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'orders_manage'
 
 <?php if ($ltcOrderAlerts): ?>
 <link rel="stylesheet" href="css/staff-order-alerts.css?v=20261209-t14">
-<div id="ltc-order-alerts" class="ltc-order-alerts" data-page="<?= $ltcPage==='staff-dashboard.php'?'dashboard':($ltcPage==='staff-orders.php'?'orders':'other') ?>">
+<div id="ltc-order-alerts" class="ltc-order-alerts" data-user="<?= (int)($_SESSION['portal_user_id'] ?? 0) ?>" data-monitor-session="<?= hash('sha256', 'ltc-order-alerts:'.session_id()) ?>" data-page="<?= $ltcPage==='staff-dashboard.php'?'dashboard':($ltcPage==='staff-orders.php'?'orders':'other') ?>">
   <div class="ltc-alert-tools"><span id="ltc-order-monitor" role="status">Checking orders…</span><button type="button" id="ltc-order-sound" aria-pressed="false">Sound off</button><button type="button" id="ltc-order-desktop" hidden>Desktop alerts off</button></div>
   <div id="ltc-order-banner" class="ltc-order-banner" hidden><strong id="ltc-order-message" role="status"></strong> <a href="staff-orders.php?stage=Open">View open orders</a> <button type="button" id="ltc-order-dismiss">Dismiss</button></div>
 </div>
-<script src="js/staff-order-alerts.js?v=20261209-t14" defer></script>
+<script src="js/staff-order-alerts.js?v=20261211-t14b" defer></script>
 <?php endif; ?>
