@@ -41,7 +41,7 @@ $basketTotalText = number_format($basketTotal, 2);
 .ltc-mobile-links{position:absolute;right:0;top:calc(100% + 9px);min-width:195px;background:#fff;border:1px solid #dbe2ec;border-radius:9.6px;box-shadow:0 8px 22px rgba(0,0,0,.16);padding:6.4px;display:flex;flex-direction:column}
 .ltc-mobile-links a{color:#142b47;padding:11.2px 12.8px;border-radius:5.6px}
 .ltc-mobile-links a:hover,.ltc-mobile-links a[aria-current="page"]{background:#eaf2ff}
-@media(max-width:1450px){
+@media(max-width:1650px){
  .ltc-nav-staff .ltc-brand{margin-right:auto}
  .ltc-nav-staff .ltc-nav-links{display:none}
  .ltc-nav-staff .ltc-mobile-menu{display:block;order:-1}
@@ -78,6 +78,7 @@ if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'pricing_view')
 if ($ltcCanListUsers) array_splice($ltcLinks, 2, 0, [['staff-users.php','User Administration',['staff-users.php','staff-user-edit.php']]]);
 if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'suppliers_manage')) array_splice($ltcLinks, 4, 0, [['staff-suppliers.php','Suppliers',['staff-suppliers.php']]]);
 if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'manufacturers_manage')) array_splice($ltcLinks, 5, 0, [['staff-manufacturers.php','Manufacturers',['staff-manufacturers.php']]]);
+if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'suppliers_manage')) array_splice($ltcLinks, 5, 0, [['staff-delivery-calendar.php','Delivery Calendar',['staff-delivery-calendar.php']]]);
 if ($ltcStaff && portal_can($_SESSION['portal_role_code'] ?? '', 'orders_manage')) array_splice($ltcLinks, 2, 0, [['staff-orders.php','Orders',['staff-orders.php']]]);
 ?>
 <nav class="ltc-nav<?php echo $ltcStaff ? ' ltc-nav-staff' : ''; ?>" aria-label="Portal navigation">

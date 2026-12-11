@@ -4,25 +4,18 @@
  * Supplier identity is operational data and must not be exposed to customers.
  */
 
+require_once __DIR__.'/deliverycalendar.php';
 function trade_delivery_estimate(PDO $pdo, string $supplier, ?DateTimeImmutable $now = null, bool $tradeOnly = true): ?array
 {
     $tz = new DateTimeZone('Europe/London');
     $now = $now ? $now->setTimezone($tz) : new DateTimeImmutable('now', $tz);
-    $orderDay = (int)$now->format('N');
-
-    $stmt = $pdo->prepare(
-        'SELECT r.CutoffTime, r.BeforeCutoffDeliveryDays, r.AfterCutoffDeliveryDays,
-                COALESCE(u.ProcessingBufferMinutes, 0) AS ProcessingBufferMinutes
-           FROM tblsupplierdeliveryrules r
-           JOIN tbltyredataupdates u ON u.Supplier = r.Supplier
-          WHERE r.Supplier = ? AND r.OrderDay = ? AND u.Active = 1' . ($tradeOnly ? ' AND u.TradeEnabled = 1' : '') . '
-          LIMIT 1'
-    );
-    $stmt->execute([$supplier, $orderDay]);
-    $rule = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!$rule) return null;
-
-    return trade_delivery_from_rule($rule, $now);
+    $q=$pdo->prepare('SELECT COALESCE(ProcessingBufferMinutes,0) FROM tbltyredataupdates WHERE Supplier=? AND Active=1'.($tradeOnly?' AND TradeEnabled=1':''));
+    $q->execute([$supplier]);$buffer=$q->fetchColumn();if($buffer===false)return null;
+    $q=$pdo->prepare('SELECT OrderDay,CutoffTime,BeforeCutoffDeliveryDays,AfterCutoffDeliveryDays FROM tblsupplierdeliveryrules WHERE Supplier=?');
+    $q->execute([$supplier]);$rules=[];foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r)$rules[(int)$r['OrderDay']]=$r;
+    // Missing calendar migration is an error, not an excuse to silently ignore closures.
+    $calendar=delivery_calendar_load($pdo,$supplier,$now);
+    return delivery_calendar_estimate($rules,$calendar,$supplier,(int)$buffer,$now);
 }
 
 /** Calculate against the existing calendar-day rules, using London local time. */
@@ -69,7 +62,7 @@ function trade_delivery_from_rule(array $rule, DateTimeImmutable $now): ?array
     ];
 }
 
-/** Calendar horizon; next working day means next Mon–Fri, not a holiday calendar. */
+/** Next working day excludes globally closed delivery dates. */
 function trade_delivery_matches(?array $delivery, string $availability, DateTimeImmutable $now): bool
 {
     if ($availability === '' || $availability === 'all') return true;
@@ -77,6 +70,7 @@ function trade_delivery_matches(?array $delivery, string $availability, DateTime
     $day = $now->setTimezone(new DateTimeZone('Europe/London'))->setTime(0, 0);
     if ($availability === 'tomorrow') $day = $day->modify('+1 day');
     elseif ($availability === 'next') {
+        if(array_key_exists('next_working_day',$delivery))return $delivery['next_working_day']!==null && $delivery['date'] <= $delivery['next_working_day'];
         do { $day = $day->modify('+1 day'); } while ((int)$day->format('N') > 5);
     } elseif ($availability !== 'today') return false;
     return $delivery['date'] <= $day->format('Y-m-d');
